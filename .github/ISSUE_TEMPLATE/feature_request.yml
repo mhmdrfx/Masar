@@ -1,0 +1,26 @@
+name: ✨ Feature Request / اقتراح ميزة
+description: Suggest a new network tool, diagnostic metric, or UI enhancement / اقتراح أداة أو ميزة جديدة في مسار
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **Masar (مسار)** even better? Share it below in English or Arabic!
+        لديك فكرة أو اقتراح لتطوير **مسار**؟ شاركنا إياها بالأسفل بالعربية أو الإنجليزية!
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Feature Description / تفاصيل الاقتراح
+      description: What capability or improvement would you like to see? / ما هي الميزة أو التحسين الذي تقترح إضافته؟
+    validations:
+      required: true
+
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use Case / الفائدة العملية
+      description: How would this help during network troubleshooting? / كيف ستفيد هذه الميزة أثناء فحص وتشخيص الشبكة؟
+    validations:
+      required: false

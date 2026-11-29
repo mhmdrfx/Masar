@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🔒 Report a Security Vulnerability / الإبلاغ عن ثغرة أمنية
+    url: https://github.com/mhmdrfx/Masar/security/advisories/new
+    about: Please report security issues privately via GitHub Security Advisories / يرجى الإبلاغ عن الثغرات الأمنية بشكل خاص عبر هذا الرابط

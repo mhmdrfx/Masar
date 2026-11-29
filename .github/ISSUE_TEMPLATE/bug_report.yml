@@ -1,0 +1,52 @@
+name: 🐛 Bug Report / الإبلاغ عن مشكلة
+description: Report a bug, crash, or diagnostic discrepancy in Masar / الإبلاغ عن خطأ أو مشكلة في أداة مسار
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **Masar (مسار)**! Please fill out the details below in English or Arabic.
+        شكراً لمساهمتك في تطوير **مسار**! يرجى تعبئة التفاصيل التالية بالعربية أو الإنجليزية.
+
+  - type: input
+    id: version
+    attributes:
+      label: Masar Version / رقم الإصدار
+      description: Which version of Masar are you running? / ما هو إصدار مسار الذي تستخدمه؟
+      placeholder: "v1.0.0"
+      value: "v1.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module / القسم المتأثر
+      options:
+        - Visual MTR & Route Tracer (تتبع المسار البصري)
+        - Speed Benchmark & Bufferbloat (فحص السرعة و Bufferbloat)
+        - DNS & DoH/DNSSEC Inspector (فحص الـ DNS المشفر)
+        - TCP Port & TLS Scanner (فحص المنافذ وشهادات الأمان)
+        - PDF / CSV / JSON Report Export (تصدير التقارير)
+        - Installer / Self-Updater (المثبّت أو التحديث التلقائي)
+        - UI / Arabic-English Layout (الواجهة أو التصميم)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / وصف المشكلة
+      description: Clearly describe the issue and steps to reproduce it. / اشرح المشكلة والخطوات التي أدت لظهورها.
+      placeholder: "1. Go to...\n2. Click on...\n3. Observe..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Windows Version & Connection Type / نسخة ويندوز ونوع الاتصال
+      placeholder: "Windows 11 23H2 (x64) — Fiber / Ethernet / Wi-Fi"
+    validations:
+      required: false
