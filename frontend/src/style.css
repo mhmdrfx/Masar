@@ -244,17 +244,38 @@ button:disabled {
 }
 
 .segment {
+  position: relative;
   display: inline-flex;
   flex: none;
   overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: 6px;
 }
-.segment button {
+.segment button,
+.segment-on > div {
   min-width: 54px;
   height: 42px;
   padding: 0 14px;
   white-space: nowrap;
+}
+.segment span {
+  display: inline-block;
+}
+.segment-on {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--ink);
+  color: var(--bg);
+  pointer-events: none;
+}
+.segment-on.off {
+  opacity: 0.55;
+}
+.segment-on > div {
+  flex: none;
+  display: grid;
+  place-items: center;
 }
 .segment button:not([aria-pressed="true"]) {
   background: linear-gradient(var(--accent), var(--accent)) bottom / 0 3px no-repeat;
@@ -264,12 +285,15 @@ button:disabled {
   background-size: 100% 3px;
 }
 .segment button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
   cursor: default;
 }
 .segment button:focus-visible {
   outline-offset: -3px;
+}
+/* The highlight covers the selected button, so it carries that button's focus ring. */
+.segment button[aria-pressed="true"]:focus-visible ~ .segment-on .on {
+  outline: 2px solid var(--bg);
+  border-radius: 4px;
 }
 
 .check {
@@ -1497,6 +1521,20 @@ kbd {
   }
   .segment button:not([aria-pressed="true"]) {
     transition: background-size 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .segment-on {
+    transition: clip-path 340ms cubic-bezier(0.3, 1.2, 0.4, 1);
+  }
+  .segment span {
+    transition: scale 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .segment button:not(:disabled):hover span,
+  .segment button[aria-pressed="true"]:not(:disabled):hover ~ .segment-on .on span {
+    scale: 1.08;
+  }
+  .segment button:not(:disabled):active span,
+  .segment button[aria-pressed="true"]:not(:disabled):active ~ .segment-on .on span {
+    scale: 0.9;
   }
   .sidebar :is(svg, b) {
     transition: scale 200ms cubic-bezier(0.3, 1.5, 0.5, 1);

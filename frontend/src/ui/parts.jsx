@@ -1,15 +1,50 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import StatusShape from "./StatusShape.jsx";
 
-/** A short row of exclusive choices. `options` is [[value, label, hint?], …]. */
+/**
+ * A short row of exclusive choices. `options` is [[value, label, hint?], …].
+ * The selected look is a second copy of the labels, clipped to the chosen one. Sliding the clip
+ * recolours each letter exactly where the highlight passes, so the text is readable throughout.
+ */
 export function Segment({ label, value, options, onPick, disabled, mono }) {
+  const box = useRef(null);
+  const [clip, setClip] = useState("");
+
+  const place = () => {
+    const all = [...box.current.querySelectorAll("button")];
+    const one = all.find((b) => b.getAttribute("aria-pressed") === "true")?.getBoundingClientRect();
+    if (!one) return setClip("");
+    const edges = all.map((b) => b.getBoundingClientRect());
+    const left = Math.min(...edges.map((e) => e.left));
+    const right = Math.max(...edges.map((e) => e.right));
+    const share = (px) => `${((px / (right - left)) * 100).toFixed(2)}%`;
+    return setClip(`inset(0 ${share(right - one.right)} 0 ${share(one.left - left)} round 4px)`);
+  };
+  // After every render: a new language can mirror the row without resizing it.
+  useLayoutEffect(place);
+  // Fonts and zoom change the widths without a render.
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(place);
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+
   return (
-    <div role="group" aria-label={label} className={`segment${mono ? " mono" : ""}`}>
+    <div ref={box} role="group" aria-label={label} className={`segment${mono ? " mono" : ""}`}>
       {options.map(([v, text, hint]) => (
         <button key={v} type="button" aria-pressed={value === v} title={hint} disabled={disabled} onClick={() => onPick(v)}>
-          {text}
+          <span>{text}</span>
         </button>
       ))}
+      {clip ? (
+        <div className={disabled ? "segment-on off" : "segment-on"} style={{ clipPath: clip }} aria-hidden="true">
+          {options.map(([v, text]) => (
+            <div key={v} className={value === v ? "on" : undefined}>
+              <span>{text}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
