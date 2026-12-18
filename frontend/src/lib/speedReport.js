@@ -9,6 +9,9 @@ function escapeHtml(val) {
     .replace(/'/g, "&#39;");
 }
 
+const peakWithRange = (peak, low, high) =>
+  `${peak.toFixed(1)} Mbps${high > 0 ? ` (${low.toFixed(1)} – ${high.toFixed(1)})` : ""}`;
+
 export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.0") {
   const isAr = lang === "ar";
   const dir = isAr ? "rtl" : "ltr";
@@ -44,8 +47,24 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
     gradeColor = "var(--warn)";
     gradeBg = "var(--warn-soft)";
   }
+  const worst = Math.max(downPing, upPing) - ping;
+  const chokes = ping > 0 && worst > 200; // same limit as the engine's grades D and F
+  if (chokes && grade.startsWith("A")) {
+    grade = "B";
+    gradeColor = "var(--warn)";
+    gradeBg = "var(--warn-soft)";
+  }
+  const limited = !snap?.serverLimited
+    ? ""
+    : isAr
+    ? ". تنبيه: رفض خادم القياس بعض الطلبات، فقد تكون النتيجة أقل من السرعة الفعلية"
+    : ". Note: the test server refused some requests, so the result may be lower than the real speed";
   const gradeText = escapeHtml(
-    isAr
+    (chokes && down >= 35
+      ? isAr
+        ? "السرعة جيدة، لكن الاستجابة ترتفع كثيرًا تحت الضغط، فقد تتقطع المكالمات والألعاب أثناء التنزيل"
+        : "Good speed, but latency rises a lot under load, so calls and games may break up during downloads"
+      : isAr
       ? grade === "A+"
         ? "ممتاز فائق — أداء ألياف بصرية مثالي للألعاب التنافسية وبث 4K/8K المتزامن"
         : grade === "A"
@@ -59,13 +78,13 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
       ? "Very Good — Reliable high-speed connection for home and office"
       : grade === "B"
       ? "Fair — Suitable for browsing and HD media"
-      : "Limited — Suitable for basic browsing; heavy media or gaming may experience congestion"
+      : "Limited — Suitable for basic browsing; heavy media or gaming may experience congestion") + limited
   );
 
   const safeVersion = escapeHtml(customVersion);
   const nowFormatted = escapeHtml(new Date().toLocaleString(isAr ? "ar-SA" : "en-US"));
   const docTitle = escapeHtml(
-    isAr ? "مسار — التقرير الرسمي لفحص سرعة الاتصال" : "Masar — Official Speed Benchmark Report"
+    isAr ? "مسار — تقرير قياس سرعة الاتصال" : "Masar — Speed Test Report"
   );
   const printBtnText = escapeHtml(
     isAr ? "حفظ كملف PDF / طباعة التقرير" : "Save as PDF / Print"
@@ -140,7 +159,7 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
       ${REPORT_LOGO_SVG}
       <div>
         <div class="brand-title">${isAr ? "مسار" : "MASAR"}</div>
-        <div class="brand-sub">${isAr ? "تقرير فحص سرعة الاتصال المعتمد" : "Certified Speed Benchmark Report"} • v${safeVersion}</div>
+        <div class="brand-sub">${isAr ? "تقرير قياس سرعة الاتصال" : "Speed test report"} • v${safeVersion}</div>
       </div>
     </div>
     <button class="print-btn" onclick="window.print()">${printBtnText}</button>
@@ -154,7 +173,7 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
     </div>
   </div>
 
-  <div class="sec-heading">${isAr ? "أولاً: السرعات المستدامة المعتمدة" : "1. Certified Sustained Throughput"}</div>
+  <div class="sec-heading">${isAr ? "أولاً: ملخص السرعة" : "1. Speed Summary"}</div>
   <div class="hero-grid">
     <div class="hero-card">
       <div class="hero-title">${isAr ? "التحميل المستدام" : "Sustained Download"}</div>
@@ -188,10 +207,10 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
       <td dir="ltr" style="font-weight:700">${totalMB.toFixed(1)} MB</td>
     </tr>
     <tr>
-      <th>${isAr ? "ذروة التحميل (أعلى سرعة)" : "Peak Download"}</th>
-      <td dir="ltr" style="font-weight:700">${(snap?.peakDownloadMbps || down).toFixed(1)} Mbps</td>
-      <th>${isAr ? "ذروة الرفع (أعلى سرعة)" : "Peak Upload"}</th>
-      <td dir="ltr" style="font-weight:700">${(snap?.peakUploadMbps || up).toFixed(1)} Mbps</td>
+      <th>${isAr ? "ذروة التحميل (المدى المعتاد)" : "Peak Download (usual range)"}</th>
+      <td dir="ltr" style="font-weight:700">${peakWithRange(snap?.peakDownloadMbps || down, snap?.downloadLowMbps, snap?.downloadHighMbps)}</td>
+      <th>${isAr ? "ذروة الرفع (المدى المعتاد)" : "Peak Upload (usual range)"}</th>
+      <td dir="ltr" style="font-weight:700">${peakWithRange(snap?.peakUploadMbps || up, snap?.uploadLowMbps, snap?.uploadHighMbps)}</td>
     </tr>
     <tr>
       <th>${isAr ? "نمط الاتصال" : "Connection Mode"}</th>
@@ -216,12 +235,12 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
     <tbody>${edgeRows}</tbody>
   </table>` : ""}
 
-  <div class="sec-heading">${isAr ? "رابعاً: منهجية الفحص والدقة" : "4. Methodology & Ookla Compliance"}</div>
+  <div class="sec-heading">${isAr ? "رابعاً: كيف حُسبت النتيجة" : "4. How the Result Was Worked Out"}</div>
   <div class="method-box">
-    <strong>${isAr ? "معايير Ookla Speedtest القياسية" : "Ookla Speedtest Standard"}:</strong>
+    <strong>${isAr ? "طريقة القياس" : "Method"}:</strong>
     ${isAr
-      ? "تم تنفيذ الفحص عبر قنوات HTTP/1.1 TCP مستقلة ومعايرة أولية لسرعة الخط، ثم تقسيم القياس إلى 20 شريحة زمنية واستبعاد أبطأ 30% وأسرع 10% وحساب المتوسط الوسطي (60%) لضمان أقصى ثبات واستقرار."
-      : "Measured over independent calibrated HTTP/1.1 TCP streams with initial ramp-up discard and a 20-slice Ookla trimmed mean (dropping slowest 30% and fastest 10% slices)."}
+      ? "يقيس مسار السرعة إلى أقرب خادم متاح في شبكة Cloudflare عبر عدة اتصالات متزامنة (أو اتصال واحد في نمط القناة الواحدة). تُستبعد الثواني الأولى، ثم تُقسم 10 ثوانٍ إلى 20 شريحة، ويُحذف أبطأ 30% منها وأسرع 10%، والنتيجة متوسط الباقي. المدى المعتاد هو ما وقعت فيه أغلب الشرائح. قد تختلف النتيجة عن برامج تستخدم خوادم أخرى أو أقرب."
+      : "Masar measures the speed to the nearest available server in the Cloudflare network over several connections at once (or one, in single mode). The first seconds are left out, then 10 seconds are split into 20 slices; the slowest 30% and fastest 10% are dropped and the result is the average of the rest. The usual range is where most slices fell. Programs that use other or closer servers may give a different result."}
   </div>
 
   <div class="footer">

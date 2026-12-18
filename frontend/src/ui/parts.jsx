@@ -15,11 +15,12 @@ export function Segment({ label, value, options, onPick, disabled, mono }) {
 }
 
 /** Verdict strip shown at the top of each screen. */
-export function Verdict({ level, title, detail, children }) {
+export function Verdict({ level, title, detail, busy, children }) {
   return (
-    <section className="verdict">
+    <section className={busy ? "verdict busy" : "verdict"}>
       <div className="verdict-text" role="status">
-        <StatusShape level={level} />
+        {/* The key restarts the entrance animation when the status changes. */}
+        <StatusShape key={level} level={level} />
         <div>
           <h1>{title}</h1>
           <p>{detail}</p>

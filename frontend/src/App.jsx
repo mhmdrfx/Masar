@@ -1,8 +1,9 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { queryParam } from "./lib/backend.js";
 import { playStartupChime } from "./lib/chime.js";
 import { localizeErrorMessage, localizeHealth } from "./lib/localize.js";
 import { STRINGS } from "./lib/strings.js";
+import { useAppVersion } from "./lib/updates.js";
 import { useExports } from "./hooks/useExports.js";
 import { useSettings } from "./hooks/useSettings.js";
 import { useSpeed } from "./hooks/useSpeed.js";
@@ -14,13 +15,12 @@ import PortsScreen from "./screens/PortsScreen.jsx";
 import SettingsScreen from "./screens/SettingsScreen.jsx";
 import SpeedScreen from "./screens/SpeedScreen.jsx";
 import Logo from "./ui/Logo.jsx";
+import ReportsWindow from "./ui/ReportsWindow.jsx";
 import { Sidebar, TitleBar } from "./ui/Shell.jsx";
-import { UpdateNotifier, useAppVersion } from "./UpdateManager.jsx";
-
-const ReportStudioModal = lazy(() => import("./ReportStudioModal.jsx"));
+import { UpdateCard } from "./ui/Updates.jsx";
 
 const SCREENS = ["mtr", "speed", "dns", "ports", "settings"];
-const SPLASH_MS = 600;
+const SPLASH_MS = 850;
 
 const firstScreen = () => {
   if (queryParam("settings") === "1") return "settings";
@@ -51,10 +51,20 @@ export default function App() {
     setError("");
   };
 
+  const alert = error ? (
+    <div className="alert" role="alert">
+      <span>{localizeErrorMessage(error, lang)}</span>
+      <button type="button" className="btn" onClick={() => setError("")}>
+        {t.dismiss}
+      </button>
+    </div>
+  ) : null;
+
   return (
     <div className="app" dir={t.dir} lang={lang}>
       <TitleBar t={t} />
-      <div className="body">
+      {/* React 18 needs a string here; a boolean is dropped. */}
+      <div className="body" inert={reportsOpen ? "" : undefined}>
         <Sidebar
           t={t}
           screen={screen}
@@ -63,25 +73,20 @@ export default function App() {
           onGo={go}
         />
         <main>
-          {error ? (
-            <div className="alert" role="alert">
-              <span>{localizeErrorMessage(error, lang)}</span>
-              <button type="button" className="btn" onClick={() => setError("")}>
-                {t.dismiss}
-              </button>
-            </div>
-          ) : null}
-          {screen === "mtr" ? (
-            <PathScreen t={t} lang={lang} trace={trace} exports={exports} onOpenReports={() => setReportsOpen(true)} />
-          ) : null}
-          {screen === "speed" ? <SpeedScreen t={t} lang={lang} speed={speed} exports={exports} /> : null}
-          {screen === "dns" ? <DnsScreen t={t} lang={lang} dns={dns} /> : null}
-          {screen === "ports" ? <PortsScreen t={t} lang={lang} ports={ports} /> : null}
-          {screen === "settings" ? <SettingsScreen t={t} settings={settings} version={version} /> : null}
+          {reportsOpen ? null : alert}
+          <div className="screen" key={screen}>
+            {screen === "mtr" ? (
+              <PathScreen t={t} lang={lang} trace={trace} exports={exports} onOpenReports={() => setReportsOpen(true)} />
+            ) : null}
+            {screen === "speed" ? <SpeedScreen t={t} lang={lang} speed={speed} exports={exports} /> : null}
+            {screen === "dns" ? <DnsScreen t={t} lang={lang} dns={dns} /> : null}
+            {screen === "ports" ? <PortsScreen t={t} lang={lang} ports={ports} /> : null}
+            {screen === "settings" ? <SettingsScreen t={t} settings={settings} version={version} /> : null}
+          </div>
         </main>
       </div>
 
-      {notice && !reportsOpen ? (
+      {notice ? (
         <div className="toast" role="status">
           <span>
             {notice.text} {notice.path ? <bdi dir="ltr" className="mono">{notice.path}</bdi> : null}
@@ -92,24 +97,20 @@ export default function App() {
         </div>
       ) : null}
 
-      <Suspense fallback={null}>
-        <ReportStudioModal
-          open={reportsOpen}
-          onClose={() => setReportsOpen(false)}
+      {reportsOpen ? (
+        <ReportsWindow
+          t={t}
           lang={lang}
           snapshot={trace.snapshot}
-          localizedHealth={localizeHealth(trace.snapshot?.health, trace.snapshot?.hops || [], lang)}
-          copyFeedback={exports.copied === "path" ? t.copied : ""}
-          exportFeedback={exports.saved}
-          reportNotice={notice ? [notice.text, notice.path].filter(Boolean).join(" ") : ""}
-          onCopySummary={exports.copySummary}
-          onExportReport={exports.exportReport}
-          onStartTraceNow={() => trace.start()}
-          appVersion={version}
+          health={localizeHealth(trace.snapshot?.health, trace.snapshot?.hops || [], lang)}
+          version={version}
+          exports={exports}
+          alert={alert}
+          onClose={() => setReportsOpen(false)}
         />
-      </Suspense>
+      ) : null}
 
-      <UpdateNotifier lang={lang} />
+      <UpdateCard t={t} />
       <Splash sound={settings.sound} />
     </div>
   );

@@ -3,7 +3,7 @@ import { guideSections } from "../lib/guide.js";
 import { THEME_CHOICES, THEMES } from "../lib/themes.js";
 import Logo from "../ui/Logo.jsx";
 import { Segment } from "../ui/parts.jsx";
-import { UpdateSettingsPanel } from "../UpdateManager.jsx";
+import { UpdateSettings } from "../ui/Updates.jsx";
 
 const ZOOMS = [0.85, 0.9, 1, 1.1, 1.25, 1.5];
 
@@ -106,7 +106,7 @@ export default function SettingsScreen({ t, settings, version }) {
           </label>
         </section>
 
-        <UpdateSettingsPanel lang={lang} />
+        <UpdateSettings t={t} lang={lang} />
 
         <section>
           <h2>{t.guide}</h2>

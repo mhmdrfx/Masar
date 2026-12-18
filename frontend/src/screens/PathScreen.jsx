@@ -77,7 +77,7 @@ export default function PathScreen({ t, lang, trace, exports, onOpenReports }) {
         />
       </form>
 
-      <Verdict {...verdict}>
+      <Verdict {...verdict} busy={running}>
         <Facts
           items={[
             [t.quality, scored ? String(snapshot.health.score) : "", "/100"],
@@ -126,7 +126,7 @@ function Hops({ t, lang, trace, hops }) {
   return (
     <>
       <div className="table-wrap">
-        <table className="hops">
+        <table className={trace.running ? "hops live" : "hops"}>
           <thead>
             <tr>
               <th scope="col">{t.hop}</th>
@@ -143,13 +143,13 @@ function Hops({ t, lang, trace, hops }) {
             </tr>
           </thead>
           <tbody>
-            {hops.map((h) => {
+            {hops.map((h, i) => {
               const silent = isSilent(h);
               const [net, place] = hopNetwork(h, lang);
               return (
                 <tr key={h.hop} className={h === selected ? "selected" : undefined} onClick={() => setPicked(h.hop)}>
                   <td>
-                    <div className="hop-no">
+                    <div className="hop-no" style={{ "--i": i }}>
                       <StatusShape level={hopLevel(h, hops, snapshot.health)} size={14} />
                       <span className="mono">{h.hop}</span>
                     </div>

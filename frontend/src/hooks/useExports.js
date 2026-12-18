@@ -3,7 +3,7 @@ import { api, copyText, downloadBlob, errorText } from "../lib/backend.js";
 import { localizeHealth } from "../lib/localize.js";
 import { buildBrowserSpeedReport } from "../lib/speedReport.js";
 import { speedVerdict } from "../lib/verdict.js";
-import { buildBrowserCSVReport, buildBrowserDetailedReport, buildBrowserHTMLReport } from "../ReportStudio.jsx";
+import { buildBrowserCSVReport, buildBrowserDetailedReport, buildBrowserHTMLReport } from "../lib/reports.js";
 
 const NOTICE_MS = 6500;
 
@@ -18,7 +18,6 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
   const ar = lang === "ar";
   const [notice, setNotice] = useState(null);
   const [copied, setCopied] = useState("");
-  const [saved, setSaved] = useState("");
   const [savingSpeed, setSavingSpeed] = useState(false);
   const noticeTimer = useRef(null);
   const flashTimer = useRef(null);
@@ -37,13 +36,10 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
     noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
   };
 
-  const flash = (set, value) => {
-    set(value);
+  const flashCopied = (what) => {
+    setCopied(what);
     clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => {
-      setCopied("");
-      setSaved("");
-    }, 2600);
+    flashTimer.current = setTimeout(() => setCopied(""), 2600);
   };
 
   const guard = async (work) => {
@@ -68,7 +64,7 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
         await copyText(text);
       }
       if (!text) return;
-      flash(setCopied, "path");
+      flashCopied("path");
       show(ar ? "نُسخ الملخص. الصقه في المحادثة أو تذكرة الدعم." : "Summary copied. Paste it into a chat or support ticket.");
     });
 
@@ -81,7 +77,6 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
           ? await app.ExportReportWithLang(format, lang)
           : await app.ExportReport(`${format}:${lang}`);
         if (!path) return; // the user closed the save dialog
-        flash(setSaved, format.toUpperCase());
         show(format === "html" ? `${printHint} ${savedText}` : savedText, path);
         return;
       }
@@ -94,7 +89,6 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
           : buildBrowserHTMLReport(snapshot, lang, health, version);
       const name = `masar-report-${snapshot.target}.${format}`;
       downloadBlob(content, MIME[format], name);
-      flash(setSaved, format.toUpperCase());
       show(ar ? "نُزّل التقرير:" : "Report downloaded:", name);
     });
 
@@ -125,7 +119,7 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
             `Server: ${s.serverName}, ${single ? "one connection" : "multiple connections"}`,
           ];
       await copyText(text.join("\n"));
-      flash(setCopied, "speed");
+      flashCopied("speed");
     });
 
   const exportSpeed = () =>
@@ -150,7 +144,6 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
     notice,
     dismissNotice: useCallback(() => setNotice(null), []),
     copied,
-    saved,
     savingSpeed,
     copySummary,
     exportReport,

@@ -14,7 +14,7 @@ export function localizeHealth(health, hops, lang) {
     return {
       status: "جاهز لتشخيص مسار الشبكة",
       detail:
-        "اختر هدفاً سريعاً (8.8.8.8 أو 1.1.1.1) أو أدخل أي عنوان IP أو اسم نطاق ثم اضغط على «بدء الفحص».",
+        "اختر هدفاً سريعاً (8.8.8.8 أو 1.1.1.1) أو أدخل أي عنوان IP أو اسم نطاق ثم اضغط على «ابدأ الفحص».",
     };
   }
   if (st.includes("Initializing") || st.includes("Measuring")) {
@@ -117,13 +117,18 @@ export function localizeErrorMessage(rawErr, lang) {
   }
   if (lower.includes("no trace telemetry available")) {
     return isAr
-      ? "لا توجد بيانات فحص مسار حالياً — اضغط على «بدء الفحص» أولاً لاستخراج القراءات."
-      : "No trace telemetry is available yet — click 'Start Trace' first to collect path metrics.";
+      ? "لا توجد بيانات فحص مسار حالياً — اضغط على «ابدأ الفحص» أولاً لاستخراج القراءات."
+      : "No trace telemetry is available yet — click 'Start trace' first to collect path metrics.";
   }
   if (lower.includes("failed to write report")) {
     return isAr
       ? "تعذّر حفظ ملف التقرير في المجلد المحدد — يرجى التحقق من صلاحيات الكتابة."
       : "Could not save the report file to the selected location — please check folder write permissions.";
+  }
+  if (lower.includes("limiting requests")) {
+    return isAr
+      ? "خادم القياس يحدّ من عدد الطلبات الآن. أعد القياس بعد دقائق."
+      : "The speed test server is limiting requests. Try again in a few minutes.";
   }
   if (lower.includes("unable to reach speed benchmark servers")) {
     return isAr

@@ -56,10 +56,10 @@ Whether you are troubleshooting ISP routing bottlenecks, isolating real packet l
 | Module | Engineering Highlights |
 | :--- | :--- |
 | **Visual MTR & Route Tracer** | Concurrent low-level ICMPv4 Echo dispatcher (`TTL 1–30`) with per-hop `Loss%`, `Best`, `Avg`, `Worst`, `Last`, and `Jitter` metrics, automatic silent-router / rate-limit filtering, and shared TTL caches for PTR reverse DNS & Geo-IP/ASN lookups. |
-| **Ookla-Calibrated Speed Benchmark** | Calibrated bandwidth & latency engine supporting **Adaptive Multi-Connection** (4–12 HTTP/1.1 TCP download streams, 3–8 upload streams) and **Single-Connection** (`1 Stream`) modes, pure **1-RTT TCP Handshake (`SYN → SYN-ACK`) Idle Ping & IQR Outlier-Filtered Jitter**, warmup exclusion, **20-Slice Trimmed Mean** scoring, separate **Download & Upload Loaded Latency (Bufferbloat)**, and global Anycast CDN edge matrix (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`). |
+| **Speed Test** | Bandwidth & latency engine supporting **Adaptive Multi-Connection** (4–12 HTTP/1.1 TCP download streams, 3–8 upload streams) and **Single-Connection** (`1 Stream`) modes, pure **1-RTT TCP Handshake (`SYN → SYN-ACK`) Idle Ping & IQR Outlier-Filtered Jitter**, warmup exclusion, **20-Slice Trimmed Mean** scoring with the usual low–high range, a notice when the server is far or limits requests, a local history of past results, separate **Download & Upload Loaded Latency (Bufferbloat)**, and global Anycast CDN edge matrix (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`). |
 | **Bottleneck & Anomaly Engine** | Waits for at least 20 samples before giving a verdict, ignores a single lost packet, and separates harmless ICMP throttling on intermediate hops from genuine downstream packet loss or ISP congestion. |
 | **DNS Inspector & Port Scanner** | Concurrent benchmarking across public and local gateway DNS resolvers (`A`, `AAAA`, `MX`, `TXT`, `NS`, `CNAME`, `PTR`) alongside a 20-worker concurrent TCP handshake port scanner with service detection. |
-| **Official PDF & Report Studio** | Native Windows save-dialog export generating official **Printable HTML / PDF** speed & route reports (featuring the Masar vector logo, telemetry charts, and Peak/Score breakdowns), plus **CSV** (injection-hardened), **JSON**, and **Plain-Text** formats. |
+| **PDF Reports & Data Export** | Native Windows save-dialog export generating official **Printable HTML / PDF** speed & route reports (featuring the Masar vector logo, telemetry charts, and Peak/Score breakdowns), plus **CSV** (injection-hardened), **JSON**, and **Plain-Text** formats. |
 | **Themes & Bilingual UI** | Instant **English (LTR)** / **Arabic (RTL)** switching, three themes (**Charcoal**, **Paper** and **High contrast**) plus **Match system**, status shown by shape as well as colour, interface size from `85%` to `150%`, a sidebar with names or icons only, and an optional startup sound. |
 
 ---
@@ -154,16 +154,14 @@ masar/
 ├── updater.go / updater_windows.go     # Clean in-app SHA-256 verified auto-updater
 ├── internal/
 │   ├── mtr/                            # Concurrent ICMPv4 tracer, silent-router filter, Geo/ASN cache
-│   └── nettools/                       # 12x/8x Speedtest benchmark, DNS inspector & TCP port scanner
+│   └── nettools/                       # Multi-stream speed test, DNS inspector & TCP port scanner
 ├── frontend/
 │   └── src/
 │       ├── App.jsx                     # Window frame, navigation and shared state
 │       ├── screens/                    # Route, Speed, DNS, Ports and Settings screens
-│       ├── ui/                         # Title bar, sidebar, chart, menu and status shapes
+│       ├── ui/                         # Title bar, sidebar, chart, reports window and update card
 │       ├── hooks/                      # Trace, speed test, tools, exports and saved settings
-│       ├── lib/                        # Themes, strings, verdicts and browser preview data
-│       ├── ReportStudio*.jsx           # Report window and in-browser report builders
-│       └── UpdateManager.jsx           # In-app GitHub release checker & SHA-256 installer
+│       └── lib/                        # Themes, strings, verdicts, reports, updates and preview data
 ├── docs/screenshots/                   # Interface captures (node scripts/capture.cjs)
 └── build/windows/installer/project.nsi # Custom NSIS installer script (Masar-Setup.exe)
 ```
@@ -211,7 +209,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details
 
 **مسار (<bdi>Masar</bdi>)** هو تطبيق مكتبي احترافي خفيف وعالي الدقة لتشخيص الشبكات، وتتبع المسار البصري، وقياس سرعة الإنترنت، صُمّم وطُوّر خصيصاً لنظام **<bdi>Windows 10 / 11 (x64)</bdi>** بلغة **<bdi>Go</bdi>** وإطار **<bdi>Wails v2</bdi>**. يجمع البرنامج بين سرعة الأداء الأصلي على مستوى النظام وواجهة رسومية حديثة تغنيك تماماً عن أدوات سطر الأوامر التقليدية المتفرقة مثل `<bdi>ping</bdi>` و `<bdi>tracert</bdi>` و `<bdi>nslookup</bdi>`.
 
-سواء كنت تبحث عن سبب ارتفاع البينغ في الألعاب التنافسية، أو تريد التمييز بين الفقدان الحقيقي للحزم وتجاهل الراوترات الوسيطة، أو قياس السعة الحقيقية لخط الألياف والـ <bdi>5G</bdi> وفق معايير <bdi>Speedtest</bdi> واستخراج تقرير <bdi>PDF</bdi> رسمي لتقديمه لمزود الخدمة، فإن **مسار** يمنحك قراءة هندسية فورية ودقيقة.
+سواء كنت تبحث عن سبب ارتفاع البينغ في الألعاب التنافسية، أو تريد التمييز بين الفقدان الحقيقي للحزم وتجاهل الراوترات الوسيطة، أو قياس السعة الحقيقية لخط الألياف والـ <bdi>5G</bdi> واستخراج تقرير <bdi>PDF</bdi> رسمي لتقديمه لمزود الخدمة، فإن **مسار** يمنحك قراءة هندسية فورية ودقيقة.
 
 ---
 
@@ -219,7 +217,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details
 
 | الوحدة | التفاصيل التقنية وآلية الفحص |
 | :--- | :--- |
-| **فحص السرعة المعاير (<bdi>Ookla-Calibrated Speedtest</bdi>)** | فحص تكيّفي بمعايير <bdi>Ookla Speedtest</bdi> يدعم **نمط القنوات المتعددة (<bdi>Multi-Connection</bdi> من 4 إلى 12 قناة <bdi>TCP HTTP/1.1</bdi> للتحميل و3 إلى 8 للرفع)** ونمط **القناة الواحدة (<bdi>Single-Connection</bdi>)** عبر حواف <bdi>Cloudflare Anycast</bdi>. |
+| **قياس السرعة** | فحص تكيّفي يعرض المدى المعتاد للسرعة، وينبّهك إذا كان الخادم بعيدًا أو يرفض الطلبات، ويحفظ نتائجك السابقة على جهازك، ويدعم **نمط القنوات المتعددة (<bdi>Multi-Connection</bdi> من 4 إلى 12 قناة <bdi>TCP HTTP/1.1</bdi> للتحميل و3 إلى 8 للرفع)** ونمط **القناة الواحدة (<bdi>Single-Connection</bdi>)** عبر حواف <bdi>Cloudflare Anycast</bdi>. |
 | **دقة استجابة الخمول والتذبذب والـ <bdi>Bufferbloat</bdi>** | قياس نقي لزمن الاستجابة والتذبذب عبر مصافحة <bdi>1-RTT TCP SYN → SYN-ACK</bdi> مباشرة مع فلترة إحصائية رباعية (<bdi>IQR Outlier Rejection</bdi>) لعزل القفزات العابرة، وحساب **متوسط 20 شريحة مشذّب** بعد استبعاد الإحماء، مع قياس منفصل للاستجابة أثناء التحميل والرفع (<bdi>Download / Upload Ping</bdi>). |
 | **تتبع المسار البصري (<bdi>Visual MTR</bdi>)** | إرسال حزم <bdi>ICMPv4 Echo</bdi> منخفضة المستوى لكل قفزة (<bdi>TTL 1–30</bdi>) مع حساب أفضل ومتوسط وأسوأ وآخر استجابة، والتذبذب (<bdi>Jitter</bdi>)، ونسبة الفقد، والموقع الجغرافي واسم مزود الخدمة (<bdi>Geo-IP / ASN</bdi>). |
 | **محرك الحكم على الاتصال** | لا يعطي حكماً قبل <bdi>20</bdi> عينة على الأقل، ولا يعدّ حزمة ضائعة واحدة مشكلة، ويميّز بين التجاهل الطبيعي لردود <bdi>ICMP</bdi> في قفزات العبور وبين الفقد أو الاختناق الحقيقي الذي يؤثر على اتصالك. |
@@ -324,9 +322,7 @@ masar/
 │       ├── screens/                    # شاشات المسار والسرعة وDNS والمنافذ والإعدادات
 │       ├── ui/                         # شريط العنوان والشريط الجانبي والرسم البياني والقائمة
 │       ├── hooks/                      # الفحص وقياس السرعة والأدوات والتصدير والإعدادات المحفوظة
-│       ├── lib/                        # الثيمات والنصوص والأحكام وبيانات المعاينة
-│       ├── ReportStudio*.jsx           # نافذة التقارير وبناء التقارير في المتصفح
-│       └── UpdateManager.jsx           # واجهة التحقق من التحديثات والتثبيت الآمن
+│       └── lib/                        # الثيمات والنصوص والأحكام وبيانات المعاينة
 ├── docs/screenshots/                   # لقطات الواجهة (node scripts/capture.cjs)
 └── build/windows/installer/project.nsi # سكربت بناء المثبت الرسمي (Masar-Setup.exe)
 ```

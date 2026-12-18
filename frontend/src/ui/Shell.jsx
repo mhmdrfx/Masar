@@ -45,6 +45,7 @@ export function Sidebar({ t, screen, compact, busy, onGo }) {
   ];
   return (
     <nav className={`sidebar${compact ? " compact" : ""}`} aria-label={t.tools}>
+      <i className="here" aria-hidden="true" style={{ "--at": items.findIndex(([key]) => key === screen) }} />
       {items.map(([key, label]) => (
         <button
           key={key}

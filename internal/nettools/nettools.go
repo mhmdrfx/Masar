@@ -93,6 +93,13 @@ type SpeedSnapshot struct {
 	UploadMbps        float64        `json:"uploadMbps"`
 	PeakUploadMbps    float64        `json:"peakUploadMbps"`
 	FinalUploadMbps   float64        `json:"finalUploadMbps"`
+	// Low and high are the 10th and 90th percentile of the steady half-second slices.
+	DownloadLowMbps  float64 `json:"downloadLowMbps"`
+	DownloadHighMbps float64 `json:"downloadHighMbps"`
+	UploadLowMbps    float64 `json:"uploadLowMbps"`
+	UploadHighMbps   float64 `json:"uploadHighMbps"`
+	// ServerLimited is set when the test server refused requests, so the result may be too low.
+	ServerLimited bool `json:"serverLimited"`
 	PingMs             float64        `json:"pingMs"`
 	BestPingMs         float64        `json:"bestPingMs"`
 	MaxPingMs          float64        `json:"maxPingMs"`
@@ -1023,7 +1030,7 @@ type rollingDeltaSample struct {
 	dt    float64
 }
 
-// speedWindowTracker provides Ookla-grade rolling display smoothing and fixed time-slice collection.
+// speedWindowTracker provides rolling display smoothing and fixed time-slice collection.
 type speedWindowTracker struct {
 	phaseStart    time.Time
 	warmupDur     time.Duration
@@ -1146,12 +1153,12 @@ func (st *speedWindowTracker) update(now time.Time, totalPhaseBytes int64) (live
 	return st.emaMbps, st.peakMbps, st.emaMbps, st.emaMbps > 0 || len(st.slices) > 0
 }
 
-// RunLiveSpeedBenchmark executes a staged Speedtest-compliant benchmark using default multi-connection mode.
+// RunLiveSpeedBenchmark executes a staged benchmark using default multi-connection mode.
 func RunLiveSpeedBenchmark(ctx context.Context, onUpdate func(SpeedSnapshot)) {
 	RunLiveSpeedBenchmarkWithMode(ctx, "multi", onUpdate)
 }
 
-// RunLiveSpeedBenchmarkWithMode runs an Ookla Speedtest-calibrated benchmark in "multi" or "single" TCP mode.
+// RunLiveSpeedBenchmarkWithMode runs a calibrated benchmark in "multi" or "single" TCP mode.
 func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate func(SpeedSnapshot)) {
 	mode := strings.ToLower(strings.TrimSpace(rawMode))
 	if mode != "single" {
@@ -1191,6 +1198,11 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 		uploadMbps        float64
 		peakUploadMbps    float64
 		finalUploadMbps   float64
+		downloadLowMbps   float64
+		downloadHighMbps  float64
+		uploadLowMbps     float64
+		uploadHighMbps    float64
+		refusals          atomic.Int32
 		pingMs             float64
 		bestPingMs         float64
 		maxPingMs          float64
@@ -1259,6 +1271,11 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 			UploadMbps:        round1(uploadMbps),
 			PeakUploadMbps:    round1(peakUploadMbps),
 			FinalUploadMbps:   round1(finalUploadMbps),
+			DownloadLowMbps:   round1(downloadLowMbps),
+			DownloadHighMbps:  round1(downloadHighMbps),
+			UploadLowMbps:     round1(uploadLowMbps),
+			UploadHighMbps:    round1(uploadHighMbps),
+			ServerLimited:     refusals.Load() >= serverLimitedAfter,
 			PingMs:             round1(pingMs),
 			BestPingMs:         round1(bestPingMs),
 			MaxPingMs:          round1(maxPingMs),
@@ -1533,19 +1550,24 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 					go func() {
 						defer inFlight.Store(false)
 						rtt, ok := probeDirectTCPRTT(pCtx)
-						if !ok || rtt <= 0 || pCtx.Err() != nil {
+						if pCtx.Err() != nil {
 							return
+						}
+						if !ok || rtt <= 0 {
+							// A probe the busy line never answered is the worst reading, not a missing one.
+							rtt = loadedProbeTimeoutMs
 						}
 						mu.Lock()
 						loadedSamples = append(loadedSamples, rtt)
-						avgLoaded, _, _, _ := computePingStats(loadedSamples)
+						// The median, unlike the idle average, keeps the spikes that load causes.
+						typical := computePercentile(loadedSamples, 50)
 						p95Loaded := computePercentile(loadedSamples, 95)
-						loadedPingMs = avgLoaded
+						loadedPingMs = typical
 						if isUpload {
-							uploadLatencyMs = avgLoaded
+							uploadLatencyMs = typical
 							uploadLatencyP95 = p95Loaded
 						} else {
-							downloadLatencyMs = avgLoaded
+							downloadLatencyMs = typical
 							downloadLatencyP95 = p95Loaded
 						}
 						if grade := ComputeBufferbloatGrade(pingMs, downloadLatencyMs, uploadLatencyMs); grade != "" {
@@ -1639,6 +1661,7 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 					}
 				}
 				if resp.StatusCode != http.StatusOK || (resp.Request != nil && !isAllowedSpeedURL(resp.Request.URL)) {
+					refusals.Add(1)
 					_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 					_ = resp.Body.Close()
 					select {
@@ -1776,6 +1799,10 @@ downLoop:
 	case <-time.After(700 * time.Millisecond):
 	}
 
+	if downWindowBytes.Load() == 0 && refusals.Load() > 0 {
+		failWithError("The speed test server is limiting requests. Try again in a few minutes.")
+		return
+	}
 	if downWindowBytes.Load() == 0 {
 		failWithError("Unable to download benchmark stream from CDN (blocked by proxy, captive portal, or firewall).")
 		return
@@ -1783,6 +1810,7 @@ downLoop:
 
 	finalDownloadMbps = resolveSustainedSpeedScore(downWindow.peakMbps, downWindow.emaMbps, downWindow.slices)
 	mu.Lock()
+	downloadLowMbps, downloadHighMbps = sliceRange(downWindow.slices)
 	downloadMbps = finalDownloadMbps
 	if peakDownloadMbps < finalDownloadMbps {
 		peakDownloadMbps = finalDownloadMbps
@@ -1896,6 +1924,7 @@ downLoop:
 					_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 					_ = resp.Body.Close()
 					if resp.StatusCode != http.StatusOK || (resp.Request != nil && !isAllowedSpeedURL(resp.Request.URL)) {
+						refusals.Add(1)
 						select {
 						case <-upCtx.Done():
 							return
@@ -2030,6 +2059,7 @@ upLoop:
 
 	finalUploadMbps = resolveSustainedSpeedScore(upWindow.peakMbps, upWindow.emaMbps, upWindow.slices)
 	mu.Lock()
+	uploadLowMbps, uploadHighMbps = sliceRange(upWindow.slices)
 	uploadMbps = finalUploadMbps
 	if peakUploadMbps < finalUploadMbps {
 		peakUploadMbps = finalUploadMbps
@@ -2049,7 +2079,7 @@ upLoop:
 	probeEdges()
 
 	// ------------------------------------------------------------------
-	// STAGE 4: Completion & Certified Scorecard
+	// STAGE 4: Completion
 	// ------------------------------------------------------------------
 	mu.Lock()
 	phase = "complete"
@@ -2057,6 +2087,17 @@ upLoop:
 	progress = 100
 	mu.Unlock()
 	emit()
+}
+
+// serverLimitedAfter is how many refused requests mean more than a passing error.
+const serverLimitedAfter = 3
+
+// loadedProbeTimeoutMs stands in for a latency probe that got no answer while the line was busy.
+const loadedProbeTimeoutMs = 900.0
+
+// sliceRange reports the span most steady slices fall in.
+func sliceRange(slices []float64) (low, high float64) {
+	return computePercentile(slices, 10), computePercentile(slices, 90)
 }
 
 // computePingStats calculates outlier-filtered mean latency, min/max RTT, and RFC 3550 consecutive jitter.
@@ -2137,11 +2178,11 @@ func computePingStats(samples []float64) (avg, best, worst, jitter float64) {
 	return avg, best, worst, jitter
 }
 
-// resolveSustainedSpeedScore computes the certified sustained throughput using the middle-60% trimmed
+// resolveSustainedSpeedScore computes the sustained throughput using the middle-60% trimmed
 // slice average (discarding slowest 30% and fastest 10% steady slices) to match report methodology,
 // falling back cleanly to EMA and peak only if insufficient slices exist.
 func resolveSustainedSpeedScore(peakMbps, emaMbps float64, slices []float64) float64 {
-	if score := computeOoklaScore(slices); score > 0 {
+	if score := computeTrimmedScore(slices); score > 0 {
 		return score
 	}
 	if emaMbps > 0 {
@@ -2153,9 +2194,8 @@ func resolveSustainedSpeedScore(peakMbps, emaMbps float64, slices []float64) flo
 	return 0
 }
 
-// computeOoklaScore computes the sustained speed score following Ookla's single-test slice whitepaper:
-// discards the slowest 30% and fastest 10% of steady-state time slices, then averages the middle 60%.
-func computeOoklaScore(slices []float64) float64 {
+// computeTrimmedScore computes the sustained speed score: it discards the slowest 30% and fastest 10% of steady-state time slices, then averages the middle 60%.
+func computeTrimmedScore(slices []float64) float64 {
 	if len(slices) == 0 {
 		return 0
 	}
@@ -2217,10 +2257,10 @@ func computeBenchmarkScore(samples []float64, discardRampCount int) float64 {
 	if len(valid) == 0 {
 		return 0
 	}
-	return computeOoklaScore(valid)
+	return computeTrimmedScore(valid)
 }
 
-// RunSpeedBenchmark runs a single complete Speedtest benchmark for one-shot callers.
+// RunSpeedBenchmark runs a single complete benchmark for one-shot callers.
 func RunSpeedBenchmark() (SpeedReport, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()

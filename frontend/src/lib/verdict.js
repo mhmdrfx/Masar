@@ -167,6 +167,56 @@ export const chartPoints = (hop) =>
     v === LOST ? { v: null, lost: true } : { v }
   );
 
+// Beyond this round trip, distance to the server can hold the result down.
+const FAR_SERVER_MS = 40;
+
+/** Reasons to trust a finished speed result, or not: { level, text }[]. */
+export function speedTrust(snap, lang) {
+  const ar = lang === "ar";
+  const out = [];
+
+  if (snap.serverLimited) {
+    out.push({
+      level: WARN,
+      text: ar
+        ? "رفض خادم القياس بعض الطلبات، فقد تكون النتيجة أقل من سرعتك. أعد القياس بعد دقائق."
+        : "The test server refused some requests, so the result may be too low. Test again in a few minutes.",
+    });
+  }
+
+  // Half-second readings that spread over a third of the result mean a moving line.
+  const uneven = [
+    [ar ? "التحميل" : "Download", snap.downloadLowMbps, snap.downloadHighMbps, snap.finalDownloadMbps],
+    [ar ? "الرفع" : "Upload", snap.uploadLowMbps, snap.uploadHighMbps, snap.finalUploadMbps],
+  ].filter(([, low, high, value]) => high > 0 && value > 0 && (high - low) / value > 0.35);
+  if (uneven.length) {
+    for (const [name, low, high] of uneven) {
+      const span = `\u2066${low.toFixed(0)}–${high.toFixed(0)} Mbps\u2069`;
+      out.push({
+        level: WARN,
+        text: ar
+          ? `${name} غير ثابت: تنقّل بين ${span} أثناء القياس. أعد القياس لتتأكد.`
+          : `${name} was not steady: it moved between ${span}. Test again to be sure.`,
+      });
+    }
+  } else if (snap.downloadHighMbps > 0) {
+    out.push({ level: GOOD, text: ar ? "السرعة ثابتة طوال القياس." : "The speed held steady throughout the test." });
+  }
+
+  if (snap.pingMs > FAR_SERVER_MS) {
+    const away = `\u2066${snap.pingMs.toFixed(0)} ms\u2069`;
+    out.push({
+      level: NONE,
+      text: ar
+        ? `أقرب خادم متاح بعيد (${away}). قد يعطي برنامج له خادم داخل بلدك رقمًا أعلى.`
+        : `The nearest available server is far away (${away}). A program with a server in your country may show more.`,
+    });
+  } else if (snap.pingMs > 0) {
+    out.push({ level: GOOD, text: ar ? "خادم القياس قريب منك." : "The test server is close to you." });
+  }
+  return out;
+}
+
 export function speedVerdict(snap, lang) {
   const ar = lang === "ar";
   const down = snap.finalDownloadMbps || snap.downloadMbps || 0;

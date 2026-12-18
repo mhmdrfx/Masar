@@ -12,7 +12,7 @@ const niceMax = (v) => {
  * Line chart over time, always left to right.
  * points: { v: number|null, lost?, mark?, note? }[]; slots: how many the full width holds.
  */
-export default function LineChart({ points, slots, label, unit = "ms", area = false, max: fixedMax, axis = true, from, to, dir, lostText, markText, emptyText }) {
+export default function LineChart({ points, slots, label, unit = "ms", area = false, live = false, max: fixedMax, axis = true, from, to, dir, lostText, markText, emptyText }) {
   const [hover, setHover] = useState(null);
 
   const n = Math.max(slots || 0, points.length, 2);
@@ -56,6 +56,12 @@ export default function LineChart({ points, slots, label, unit = "ms", area = fa
           {area && line ? <path d={`${line}L${lastX} ${H}L0 ${H}Z`} className="area" /> : null}
           <path d={line} className="line" />
         </svg>
+        {live && points.length ? (
+          <i
+            className="head"
+            style={{ left: `${x(points.length - 1)}%`, top: `${100 - (Math.min(points[points.length - 1].v || 0, max) / max) * 100}%` }}
+          />
+        ) : null}
         {points.map((p, i) => (p.lost ? <i key={`l${i}`} className="lost" style={{ left: `${x(i)}%` }} /> : null))}
         {points.map((p, i) => (p.mark ? <i key={`m${i}`} className="mark" style={{ left: `${x(i)}%` }} /> : null))}
         {axis ? (

@@ -1,7 +1,3 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 /* ---------- Themes ----------
    The only place colours are defined. Status colours (good, warn, bad) mean
    network status and nothing else. Keep bg/panel/accent in step with
@@ -72,6 +68,36 @@
 }
 
 /* ---------- Base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+input {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+svg {
+  display: block;
+}
+
+pre {
+  margin: 0;
+  font-family: var(--mono);
+}
 
 body {
   margin: 0;
@@ -308,6 +334,7 @@ button:disabled {
 }
 
 .sidebar {
+  position: relative;
   flex: 0 0 176px;
   display: flex;
   flex-direction: column;
@@ -318,6 +345,16 @@ button:disabled {
 }
 .sidebar.compact {
   flex-basis: 64px;
+}
+/* Marks the open screen. Rows are 44px with a 2px gap; Settings sits 14px lower. */
+.sidebar .here {
+  position: absolute;
+  top: 12px;
+  inset-inline: 10px;
+  height: 44px;
+  border-radius: 6px;
+  background: var(--sel);
+  transform: translateY(calc(var(--at) * 46px + max(0, var(--at) - 3) * 14px));
 }
 .sidebar button {
   position: relative;
@@ -337,7 +374,6 @@ button:disabled {
   color: var(--ink);
 }
 .sidebar button[aria-current] {
-  background: var(--sel);
   color: var(--ink);
   font-weight: 600;
 }
@@ -365,6 +401,12 @@ button:disabled {
 main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.screen {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -515,7 +557,6 @@ main {
   display: block;
   height: 100%;
   background: var(--accent);
-  transition: width 300ms linear;
 }
 
 .facts {
@@ -885,31 +926,162 @@ tr:last-child .hop-no::before {
 
 /* ---------- Speed ---------- */
 
+.speed-top {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.dial {
+  position: relative;
+  flex: 1 1 270px;
+  max-width: 340px;
+  margin: 0 auto;
+  padding: 16px 18px 12px;
+  text-align: center;
+}
+.dial path {
+  fill: none;
+}
+.dial-track,
+.dial-fill,
+.dial-search {
+  stroke-width: 12;
+}
+.dial-track {
+  stroke: var(--line);
+}
+.dial-fill,
+.dial-search {
+  stroke: var(--accent);
+}
+.dial-search {
+  stroke-dasharray: 14 200;
+  opacity: 0.7;
+}
+.dial-needle {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.dial text {
+  fill: var(--mute);
+  font: 9.5px var(--mono);
+  text-anchor: middle;
+}
+.dial text.passed {
+  fill: var(--ink);
+}
+.dial figcaption {
+  position: absolute;
+  inset-inline: 0;
+  top: 37%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+.dial-number {
+  font: 600 40px/1.15 var(--mono);
+  letter-spacing: -0.03em;
+}
+.dial p {
+  min-height: 21px;
+}
+.flows {
+  flex: 3 1 360px;
+  min-width: 0;
+  display: grid;
+  grid-auto-rows: 1fr;
+  border-inline-start: 1px solid var(--line);
+}
 .flow {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 28px;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px 24px;
+  padding: 12px 18px;
+}
+.flow + .flow {
+  border-top: 1px solid var(--line);
+}
+.flow::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--accent);
+  transform: scaleY(0);
+}
+.flow.live::before {
+  transform: none;
 }
 .flow-text {
-  flex: 1 1 290px;
+  flex: 1 1 185px;
 }
 .flow .chart {
-  flex: 3 1 340px;
+  flex: 3 1 160px;
   min-width: 0;
 }
+.flow .plot {
+  height: 104px;
+}
 .big {
-  font: 600 60px/1.15 var(--mono);
+  font: 600 40px/1.2 var(--mono);
   letter-spacing: -0.03em;
   white-space: nowrap;
 }
 .big small {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 400;
   letter-spacing: 0;
   color: var(--mute);
+}
+.plot .head {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.trust,
+.past {
+  border-bottom: 1px solid var(--line);
+}
+.trust {
+  padding: 14px 18px;
+}
+.trust ul {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.trust li {
+  display: flex;
+  gap: 10px;
+}
+.trust .shape {
+  margin-top: 4px;
+}
+.trust summary {
+  padding: 5px 0;
+  cursor: pointer;
+}
+.trust details p {
+  max-width: 78ch;
+}
+.past {
+  padding-top: 10px;
+}
+.past .block-head {
+  margin: 0 18px 4px;
+}
+.past tbody tr:last-child > * {
+  border-bottom: 0;
 }
 
 .columns {
@@ -1053,32 +1225,321 @@ tr:last-child .hop-no::before {
   margin-top: 2px;
 }
 
-/* ---------- Report window and update card ---------- */
+/* ---------- Reports window ---------- */
 
-.masar-tab-pill-indicator {
-  position: absolute;
-  left: 0;
-  top: 0;
+.overlay {
+  position: fixed;
+  z-index: 40;
+  inset: 36px 0 0; /* leaves the title bar usable */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgb(0 0 0 / 60%);
+}
+.window {
+  width: 100%;
+  max-width: 940px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.window-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.window-head h1 {
+  font-size: 19px;
+  font-weight: 600;
+}
+.window .block {
+  max-width: none;
+  border-bottom: 1px solid var(--line);
+}
+.window h2 {
+  margin-bottom: 10px;
+}
+.window .table-title {
+  margin: 16px 18px 4px;
+}
+.formats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.formats .btn {
+  width: 100%;
+}
+.formats p {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.preview summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.preview pre,
+.update-card pre {
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  pointer-events: none;
+  background: var(--field);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.masar-collapse-track {
-  display: none;
+.preview pre {
+  max-height: 320px;
 }
+.uses {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.uses li {
+  display: flex;
+  gap: 10px;
+}
+.uses .shape {
+  margin-top: 2px;
+}
+.metrics {
+  min-width: 720px;
+}
+.metrics tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.metrics tbody th,
+.metrics tbody td {
+  padding-block: 9px;
+  vertical-align: top;
+}
+.metrics tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.metrics th:nth-child(n + 3),
+.metrics td:nth-child(n + 3) {
+  width: 15%;
+}
+
+/* ---------- Updates ---------- */
+
+.update-card {
+  position: fixed;
+  z-index: 50;
+  inset-inline-end: 18px;
+  bottom: 18px;
+  width: min(420px, calc(100% - 36px));
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.update-card pre {
+  max-height: 150px;
+  font-family: var(--sans);
+}
+.update-card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.update-progress div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.update-progress i,
+.update-progress b {
+  display: block;
+  height: 6px;
+  border-radius: 2px;
+}
+.update-progress i {
+  background: var(--line);
+}
+.update-progress b {
+  background: var(--accent);
+}
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 4px;
+}
+
+/* ---------- Motion ----------
+   Motion shows what changed or what is running. All of it stops when Windows
+   animation effects are turned off. */
 
 @media (prefers-reduced-motion: no-preference) {
-  .modal-in,
-  .menu,
-  .toast,
-  .masar-card-slide-in {
-    animation: appear 140ms ease-out;
+  .btn,
+  .segment button,
+  .choice,
+  .sidebar button,
+  .window-controls button,
+  .field,
+  tbody tr {
+    transition: background-color 140ms, border-color 140ms, color 140ms, transform 140ms;
   }
-  .masar-tab-pill-indicator {
-    transition: transform 160ms ease-out, width 160ms ease-out;
+  .btn:active:not(:disabled),
+  .choice:active {
+    transform: scale(0.97);
+  }
+  .sidebar .here {
+    transition: transform 240ms cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  .flow::before {
+    transition: transform 260ms ease-out;
+  }
+
+  /* Things that arrive. */
+  .screen,
+  .window,
+  .update-card,
+  .toast,
+  .alert,
+  .menu,
+  .trust,
+  .past {
+    animation: rise 240ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  .overlay {
+    animation: appear 160ms ease-out;
+  }
+  details[open] > :not(summary) {
+    animation: appear 220ms ease-out;
+  }
+  .verdict .shape {
+    animation: pop 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  tbody tr {
+    animation: rise 260ms ease-out backwards;
+  }
+  tbody tr:nth-child(2) { animation-delay: 35ms; }
+  tbody tr:nth-child(3) { animation-delay: 70ms; }
+  tbody tr:nth-child(4) { animation-delay: 105ms; }
+  tbody tr:nth-child(5) { animation-delay: 140ms; }
+  tbody tr:nth-child(6) { animation-delay: 175ms; }
+  tbody tr:nth-child(7) { animation-delay: 210ms; }
+  tbody tr:nth-child(n + 8) { animation-delay: 245ms; }
+  .splash svg {
+    animation: draw 620ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+
+  /* Readings that move to a new value. */
+  .progress i,
+  .update-progress b {
+    transition: width 300ms linear;
+  }
+  .bars b {
+    transition: width 420ms ease-out;
+  }
+  .range .span,
+  .range .avg {
+    transition: inset-inline-start 420ms ease-out, width 420ms ease-out;
+  }
+  .plot .head {
+    animation: beat 1.4s ease-out infinite;
+  }
+
+  /* Work in progress. */
+  .verdict.busy .shape,
+  .sidebar .live {
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+  .dial-search {
+    animation: sweep 1.5s ease-in-out infinite alternate;
+  }
+  /* A probe travelling from hop to hop. */
+  .hops.live .hop-no::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 4px;
+    top: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+    animation: travel 3s linear infinite;
+    animation-delay: calc(var(--i) * 110ms);
   }
 }
+
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+@keyframes draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes beat {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 11px transparent;
+  }
+}
+@keyframes sweep {
+  to {
+    stroke-dashoffset: -86;
+  }
+}
+@keyframes travel {
+  0% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+  3.7% {
+    opacity: 1;
+    transform: translateY(34px);
+  }
+  3.8%,
+  100% {
+    opacity: 0;
+    transform: translateY(34px);
   }
 }

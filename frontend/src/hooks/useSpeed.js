@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, queryParam, readSetting, runtime, saveSetting } from "../lib/backend.js";
 import { buildSimulatedSpeedSnapshot, INITIAL_SPEED } from "../lib/simulate.js";
+import { addResult, clearHistory, readHistory } from "../lib/speedHistory.js";
 
 const asMode = (v) => (v === "single" ? "single" : "multi");
 const PREVIEW_TICKS = { complete: 70, download: 28, 1: 8 };
@@ -19,6 +20,9 @@ export function useSpeed({ active, onError }) {
     return s;
   });
   const [meta, setMeta] = useState(null);
+
+  const [history, setHistory] = useState(readHistory);
+  const unsaved = useRef(false); // a test started here has not been added to the history yet
 
   const runningRef = useRef(running);
   runningRef.current = running;
@@ -90,6 +94,12 @@ export function useSpeed({ active, onError }) {
     };
   }, [onError]);
 
+  useEffect(() => {
+    if (!unsaved.current || !snap.completed || !(snap.finalDownloadMbps > 0)) return;
+    unsaved.current = false;
+    setHistory((list) => addResult(list, snap));
+  }, [snap]);
+
   useEffect(() => () => clearInterval(simTimer.current), []);
 
   const stop = async () => {
@@ -127,6 +137,7 @@ export function useSpeed({ active, onError }) {
     try {
       lastEventAt.current = Date.now();
       setRunning(true);
+      unsaved.current = true;
       if (app.StartSpeedBenchmarkWithMode) await app.StartSpeedBenchmarkWithMode(mode);
       else await app.StartSpeedBenchmark();
     } catch (err) {
@@ -155,6 +166,8 @@ export function useSpeed({ active, onError }) {
       saveSetting("masar_speed_mode", v);
     },
     running,
+    history,
+    clearHistory: () => setHistory(clearHistory()),
     // Connection details arrive before the first test.
     snap: meta && !snap.clientIsp ? { ...snap, ...meta } : snap,
     toggle,

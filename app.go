@@ -221,7 +221,7 @@ func (a *App) StartSpeedBenchmark() error {
 	return a.StartSpeedBenchmarkWithMode("multi")
 }
 
-// StartSpeedBenchmarkWithMode starts the Ookla-calibrated live speed benchmark in "multi" or "single" TCP mode.
+// StartSpeedBenchmarkWithMode starts the live speed benchmark in "multi" or "single" TCP mode.
 func (a *App) StartSpeedBenchmarkWithMode(mode string) error {
 	a.speedOpMu.Lock()
 	defer a.speedOpMu.Unlock()
