@@ -581,6 +581,8 @@ main {
 
 .table-wrap {
   overflow-x: auto;
+  /* Only ever scrolls sideways: moving content must not bring up a second scrollbar. */
+  overflow-y: hidden;
 }
 table {
   width: 100%;
@@ -1417,12 +1419,12 @@ tr:last-child .hop-no::before {
   .update-card,
   .toast,
   .alert,
-  .menu,
-  .trust,
-  .past {
+  .menu {
     animation: rise 240ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
   }
-  .overlay {
+  .overlay,
+  .trust,
+  .past {
     animation: appear 160ms ease-out;
   }
   details[open] > :not(summary) {
@@ -1470,7 +1472,7 @@ tr:last-child .hop-no::before {
     animation: sweep 1.5s ease-in-out infinite alternate;
   }
   /* A probe travelling from hop to hop. */
-  .hops.live .hop-no::after {
+  .hops.live tr:not(:last-child) .hop-no::after {
     content: "";
     position: absolute;
     inset-inline-start: 4px;
