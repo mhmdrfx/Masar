@@ -148,6 +148,17 @@ i {
   outline-offset: 2px;
 }
 
+/* Controls with a border of their own: the ring takes its place instead of adding a second line.
+   Filled buttons keep the gap, or the ring would melt into the fill. */
+.field:focus-visible,
+.btn:not(.primary):focus-visible {
+  border-color: transparent;
+  outline-offset: -1px;
+}
+.choice:focus-visible {
+  outline-offset: -2px;
+}
+
 ::selection {
   background: var(--accent);
   color: var(--on);
