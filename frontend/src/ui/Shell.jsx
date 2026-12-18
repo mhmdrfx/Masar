@@ -35,7 +35,7 @@ export function TitleBar({ t }) {
   );
 }
 
-export function Sidebar({ t, screen, compact, busy, onGo }) {
+export function Sidebar({ t, screen, compact, busy, onGo, onLang, onFold }) {
   const items = [
     ["mtr", t.path],
     ["speed", t.speed],
@@ -50,6 +50,7 @@ export function Sidebar({ t, screen, compact, busy, onGo }) {
         <button
           key={key}
           type="button"
+          className={key === "settings" ? "apart" : undefined}
           aria-current={screen === key ? "page" : undefined}
           aria-label={label}
           title={compact ? label : undefined}
@@ -58,10 +59,22 @@ export function Sidebar({ t, screen, compact, busy, onGo }) {
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path d={ICONS[key]} />
           </svg>
-          {compact ? null : <span>{label}</span>}
+          <span>{label}</span>
           {busy[key] ? <i className="live" aria-hidden="true" /> : null}
         </button>
       ))}
+      <div className="sidebar-foot">
+        <button type="button" lang={t.otherLang.code} aria-label={t.otherLang.name} title={`${t.otherLang.name} (Ctrl+L)`} onClick={onLang}>
+          <b aria-hidden="true">{t.otherLang.short}</b>
+          <span>{t.otherLang.name}</span>
+        </button>
+        <button type="button" aria-expanded={!compact} aria-label={compact ? t.unfold : t.fold} title={`${compact ? t.unfold : t.fold} (Ctrl+B)`} onClick={onFold}>
+          <svg width="18" height="18" viewBox="0 0 24 24" className="fold" aria-hidden="true">
+            <path d="M4 5H20V19H4ZM9 5V19M16 9.5L13.5 12L16 14.5" />
+          </svg>
+          <span>{t.fold}</span>
+        </button>
+      </div>
     </nav>
   );
 }

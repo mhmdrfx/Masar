@@ -82,7 +82,6 @@ export default function SettingsScreen({ t, settings, version }) {
             onPick={settings.setZoom}
             options={ZOOMS.map((z) => [z, `${Math.round(z * 100)}%`])}
           />
-          <p className="mute">{t.zoomHint}</p>
         </section>
 
         <section>
@@ -96,6 +95,27 @@ export default function SettingsScreen({ t, settings, version }) {
               [true, t.sidebarCompact],
             ]}
           />
+        </section>
+
+        <section>
+          <h2>{t.shortcuts}</h2>
+          <dl className="pairs keys">
+            {[
+              [t.zoomIn, "+"],
+              [t.zoomOut, "−"],
+              [t.zoomReset, "0"],
+              [t.switchLang, "L"],
+              [t.foldToggle, "B"],
+            ].map(([label, key]) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd dir="ltr">
+                  <kbd>Ctrl</kbd> <kbd>{key}</kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mute">{t.wheelHint}</p>
         </section>
 
         <section>

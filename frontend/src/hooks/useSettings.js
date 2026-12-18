@@ -21,6 +21,8 @@ export function useSettings() {
     const saved = parseFloat(readSetting("masar_ui_scale"));
     return saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : 1;
   });
+  // Counts zoom changes made by shortcut, so the new size can be shown for a moment.
+  const [zoomPulse, setZoomPulse] = useState(0);
   const [compact, setCompact] = useState(() => readSetting("masar_menu_compact") === "true");
   // Off unless the user turned it on.
   const [sound, setSound] = useState(() => readSetting("masar_sound_muted") === "0");
@@ -51,6 +53,17 @@ export function useSettings() {
     return () => clearTimeout(timer);
   }, [resolvedTheme]);
 
+  const pickLang = useCallback((v) => {
+    setLang(v);
+    saveSetting("masar_lang", v);
+  }, []);
+  const pickCompact = useCallback((v) => {
+    setCompact(v);
+    saveSetting("masar_menu_compact", v);
+  }, []);
+  const flipLang = useCallback(() => pickLang(lang === "ar" ? "en" : "ar"), [lang, pickLang]);
+  const flipCompact = useCallback(() => pickCompact(!compact), [compact, pickCompact]);
+
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -62,17 +75,34 @@ export function useSettings() {
   }, [zoom]);
 
   useEffect(() => {
+    const zoomTo = (next) => {
+      setZoom((z) => clampZoom(next(z)));
+      setZoomPulse((n) => n + 1);
+    };
     const onKeyDown = (e) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      if (e.key === "+" || e.key === "=") setZoom((z) => clampZoom(z + 0.1));
-      else if (e.key === "-" || e.key === "_") setZoom((z) => clampZoom(z - 0.1));
-      else if (e.key === "0") setZoom(1);
+      // Ctrl with Alt is AltGr, which types characters on some layouts.
+      if ((!e.ctrlKey && !e.metaKey) || e.altKey) return;
+      if (e.key === "+" || e.key === "=") zoomTo((z) => z + 0.1);
+      else if (e.key === "-" || e.key === "_") zoomTo((z) => z - 0.1);
+      else if (e.code === "Digit0" || e.code === "Numpad0") zoomTo(() => 1);
+      // Letters go by key position, so they also work on the Arabic layout.
+      else if (e.code === "KeyL") e.repeat || flipLang();
+      else if (e.code === "KeyB") e.repeat || flipCompact();
       else return;
       e.preventDefault();
     };
+    const onWheel = (e) => {
+      if (!e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      zoomTo((z) => z + (e.deltaY < 0 ? 0.05 : -0.05));
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("wheel", onWheel);
+    };
+  }, [flipLang, flipCompact]);
 
   return {
     lang,
@@ -82,18 +112,15 @@ export function useSettings() {
     compact,
     sound,
     setZoom: (z) => setZoom(clampZoom(z)),
-    setLang: useCallback((v) => {
-      setLang(v);
-      saveSetting("masar_lang", v);
-    }, []),
+    zoomPulse,
+    setLang: pickLang,
+    flipLang,
     setTheme: useCallback((v) => {
       setTheme(v);
       saveSetting("masar_theme", v);
     }, []),
-    setCompact: useCallback((v) => {
-      setCompact(v);
-      saveSetting("masar_menu_compact", v);
-    }, []),
+    setCompact: pickCompact,
+    flipCompact,
     setSound: useCallback((on) => {
       setSound(on);
       saveSetting("masar_sound_muted", on ? "0" : "1");

@@ -63,8 +63,16 @@
 
 :root {
   --zoom: 1;
+  --forward: 1; /* -1 where text runs right to left */
   --sans: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", "IBM Plex Sans Arabic", Consolas, monospace;
+}
+
+[dir="rtl"] {
+  --forward: -1;
+}
+[data-theme] {
+  --hover: color-mix(in srgb, var(--sel) 70%, var(--side));
 }
 
 /* ---------- Base ---------- */
@@ -248,8 +256,12 @@ button:disabled {
   padding: 0 14px;
   white-space: nowrap;
 }
+.segment button:not([aria-pressed="true"]) {
+  background: linear-gradient(var(--accent), var(--accent)) bottom / 0 3px no-repeat;
+}
 .segment button:hover:not(:disabled, [aria-pressed="true"]) {
-  background: var(--sel);
+  background-color: var(--sel);
+  background-size: 100% 3px;
 }
 .segment button[aria-pressed="true"] {
   background: var(--ink);
@@ -341,6 +353,8 @@ button:disabled {
   flex-direction: column;
   gap: 2px;
   padding: 12px 10px;
+  overflow: hidden auto;
+  scrollbar-width: none;
   border-inline-end: 1px solid var(--line);
   background: var(--side);
 }
@@ -367,12 +381,49 @@ button:disabled {
   border-radius: 6px;
   color: var(--mute);
   text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.sidebar button:last-child {
+.sidebar .apart {
   margin-top: 14px;
+}
+.sidebar.compact span {
+  opacity: 0;
+}
+.sidebar-foot {
+  margin-top: auto;
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sidebar b {
+  flex: 0 0 18px;
+  font-weight: 600;
+  text-align: center;
+}
+/* The fold arrow points to where the menu will go. */
+[dir="rtl"] .fold,
+[dir="ltr"] .compact .fold {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .compact .fold {
+  transform: none;
 }
 .sidebar button:hover {
   color: var(--ink);
+}
+/* Hover fill of list items. It grows from the side the text starts at. */
+.sidebar button,
+.menu button {
+  background: linear-gradient(var(--hover), var(--hover)) left / 0 100% no-repeat;
+}
+[dir="rtl"] :is(.sidebar, .menu) button {
+  background-position: right;
+}
+.sidebar button:is(:hover, :focus-visible),
+.menu button:not(:disabled):is(:hover, :focus-visible) {
+  background-size: 100% 100%;
 }
 .sidebar button[aria-current] {
   color: var(--ink);
@@ -479,6 +530,7 @@ main {
   position: relative;
 }
 .menu {
+  --hover: color-mix(in srgb, var(--sel) 90%, var(--ink));
   position: absolute;
   z-index: 20;
   top: calc(100% + 6px);
@@ -496,9 +548,6 @@ main {
   padding: 0 10px;
   border-radius: 5px;
   text-align: start;
-}
-.menu button:hover:not(:disabled) {
-  background: var(--sel);
 }
 .menu .divided {
   margin-top: 13px;
@@ -1214,6 +1263,20 @@ tr:last-child .hop-no::before {
 .settings details li {
   margin-bottom: 6px;
 }
+.keys dt {
+  color: var(--ink);
+}
+kbd {
+  display: inline-block;
+  min-width: 28px;
+  padding: 1px 8px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--panel);
+  font: 13px/1.6 var(--mono);
+  text-align: center;
+}
 .about {
   display: flex;
   align-items: center;
@@ -1389,6 +1452,23 @@ tr:last-child .hop-no::before {
   margin-bottom: 4px;
 }
 
+.zoom-hint {
+  position: fixed;
+  z-index: 60;
+  inset-inline: 0;
+  top: 56px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.zoom-hint bdi {
+  padding: 6px 18px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 18px/1.5 var(--mono);
+}
+
 /* ---------- Motion ----------
    Motion shows what changed or what is running. All of it stops when Windows
    animation effects are turned off. */
@@ -1396,7 +1476,6 @@ tr:last-child .hop-no::before {
 @media (prefers-reduced-motion: no-preference) {
   .btn,
   .choice,
-  .sidebar button,
   .window-controls button,
   .field,
   tbody tr {
@@ -1405,6 +1484,51 @@ tr:last-child .hop-no::before {
   .btn:active:not(:disabled),
   .choice:active {
     transform: scale(0.97);
+  }
+  .sidebar {
+    transition: flex-basis 220ms cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  .sidebar span {
+    transition: opacity 160ms, translate 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .sidebar button,
+  .menu button {
+    transition: background-size 200ms cubic-bezier(0.2, 0.8, 0.3, 1), color 140ms, text-indent 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .segment button:not([aria-pressed="true"]) {
+    transition: background-size 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .sidebar :is(svg, b) {
+    transition: scale 200ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .sidebar button:hover :is(svg, b) {
+    scale: 1.16;
+  }
+  .sidebar button:hover span {
+    translate: calc(3px * var(--forward));
+  }
+  .menu button:not(:disabled):hover {
+    text-indent: 5px;
+  }
+  summary {
+    transition: translate 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  summary:hover {
+    translate: calc(3px * var(--forward));
+  }
+  .choice:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+  /* A bar grows beside the hop under the pointer. */
+  .hops td:first-child {
+    background: linear-gradient(var(--accent), var(--accent)) left center / 3px 0 no-repeat;
+    transition: background-size 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  [dir="rtl"] .hops td:first-child {
+    background-position: right center;
+  }
+  .hops tr:hover td:first-child {
+    background-size: 3px 100%;
   }
   .sidebar .here {
     transition: transform 240ms cubic-bezier(0.3, 0.8, 0.3, 1);
@@ -1419,7 +1543,8 @@ tr:last-child .hop-no::before {
   .update-card,
   .toast,
   .alert,
-  .menu {
+  .menu,
+  .zoom-hint bdi {
     animation: rise 240ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
   }
   .overlay,

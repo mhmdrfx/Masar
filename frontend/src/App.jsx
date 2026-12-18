@@ -71,6 +71,8 @@ export default function App() {
           compact={settings.compact}
           busy={{ mtr: trace.running, speed: speed.running }}
           onGo={go}
+          onLang={settings.flipLang}
+          onFold={settings.flipCompact}
         />
         <main>
           {reportsOpen ? null : alert}
@@ -111,7 +113,26 @@ export default function App() {
       ) : null}
 
       <UpdateCard t={t} />
+      <ZoomHint zoom={settings.zoom} pulse={settings.zoomPulse} />
       <Splash sound={settings.sound} />
+    </div>
+  );
+}
+
+/** Shows the new size for a moment after a zoom shortcut. */
+function ZoomHint({ zoom, pulse }) {
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    if (!pulse) return undefined;
+    setShown(true);
+    const timer = setTimeout(() => setShown(false), 1100);
+    return () => clearTimeout(timer);
+  }, [pulse]);
+
+  return (
+    <div className="zoom-hint" role="status">
+      {shown ? <bdi dir="ltr">{Math.round(zoom * 100)}%</bdi> : null}
     </div>
   );
 }
