@@ -83,11 +83,10 @@ const PAGE_CSS = `
   footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12.5px; }
   @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
   @media print {
-    /* No page margin, so the colour reaches the edge. Each page gets its own padding instead. */
     html { background: var(--sheet); }
     body { padding: 0; font-size: 12px; }
     .bar { display: none; }
-    .sheet { max-width: none; padding: 11mm 12mm; border: 0; border-radius: 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+    .sheet { max-width: none; padding: 0 1px; border: 0; border-radius: 0; }
     .wide { overflow: visible; }
     table { font-size: 11px; line-height: 17px; }
     h2 { margin: 15px 0 6px; font-size: 13.5px; }
@@ -101,6 +100,13 @@ const PAGE_CSS = `
     th, td { padding: 4px 7px; }
     .num, thead th, .small { font-size: 10.5px; }
   }`;
+
+// Browsers write the date and file path in the page margins. Colouring the margins and filling
+// every slot with a blank keeps them plain in any theme. The margin must not be zero, or a
+// dialog that forces its own margins ignores the blanks.
+const PAGE_EDGE = `background: var(--sheet); ${["top", "bottom"]
+  .flatMap((edge) => ["left", "center", "right"].map((side) => `@${edge}-${side} { content: " "; }`))
+  .join(" ")}`;
 
 const LOGO = `<svg width="42" height="32" viewBox="13 20 74 56" aria-hidden="true"><path style="fill:var(--accent)" d="M18 72C18 42 25 24 35 24C45 24 47 52 50 52C53 52 55 24 65 24C75 24 82 42 82 72C74 72 69 58 65 40C61 52 57 69 50 69C43 69 39 52 35 40C31 58 26 72 18 72Z"/></svg>`;
 
@@ -158,7 +164,7 @@ export function reportPage({ t, lang, theme, version, title, fileTitle, landscap
 <title>${escapeHtml(fileTitle)}</title>
 <style>${THEME_CSS}
   :root { --wide: ${landscape ? 1120 : 860}px; }
-  @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 0; }${PAGE_CSS}
+  @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 11mm 12mm; ${PAGE_EDGE} }${PAGE_CSS}
 </style>
 </head>
 <body>
