@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AnimatedModal } from "./motion/MotionPrimitives.jsx";
-import StatusLottie from "./motion/StatusLottie.jsx";
+import StatusShape from "./ui/StatusShape.jsx";
 import {
   buildBrowserDetailedReport,
   evaluateReadinessFront,
+  evaluateSingleHopFront,
   formatArabicCount,
   formatEnglishCount,
   EXPORT_FORMAT_ICONS,
@@ -11,7 +11,7 @@ import {
 } from "./ReportStudio.jsx";
 
 export default function ReportStudioModal(props) {
-  const { open, onClose, uiTheme } = props;
+  const { open, onClose } = props;
 
   useEffect(() => {
     if (!open || typeof window === "undefined") return;
@@ -22,26 +22,28 @@ export default function ReportStudioModal(props) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
+  if (!open) return null;
+
   return (
-    <AnimatedModal
-      open={open}
-      onClose={onClose}
-      backdropClassName={`fixed inset-x-0 bottom-0 top-10 z-40 flex items-center justify-center p-3 sm:p-6 ${
-        uiTheme === "light"
-          ? "bg-slate-300/45 backdrop-blur-md"
-          : "bg-black/75 backdrop-blur-sm"
-      }`}
-      panelClassName="relative bg-slate-900 border border-slate-800 rounded-3xl max-w-5xl w-full max-h-full flex flex-col shadow-2xl overflow-hidden"
+    <div
+      className="modal-in fixed inset-x-0 bottom-0 top-9 z-40 flex items-center justify-center p-3 sm:p-6 bg-black/60"
+      onClick={onClose}
     >
-      <ReportStudioContent {...props} />
-    </AnimatedModal>
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="relative bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full max-h-full flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <ReportStudioContent {...props} />
+      </div>
+    </div>
   );
 }
 
 function ReportStudioContent({
   onClose,
   lang,
-  uiTheme,
   snapshot,
   localizedHealth,
   copyFeedback,
@@ -50,13 +52,9 @@ function ReportStudioContent({
   onCopySummary,
   onExportReport,
   onStartTraceNow,
-  SectionAmbientBackground,
   appVersion = "",
 }) {
   const [activeFilter, setActiveFilter] = useState("all");
-  const [renderedFilter, setRenderedFilter] = useState("all");
-  const [filterPhase, setFilterPhase] = useState("enter");
-  const tabTimerRef = useRef(null);
   const bodyRef = useRef(null);
   const tabsBarRef = useRef(null);
   const tabBtnRefs = useRef({});
@@ -69,46 +67,16 @@ function ReportStudioContent({
   });
 
   useEffect(() => {
-    if (activeFilter === renderedFilter) {
-      if (tabTimerRef.current) {
-        clearTimeout(tabTimerRef.current);
-        tabTimerRef.current = null;
-      }
-      setFilterPhase("enter");
-      return;
-    }
-
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (reduced) {
-      setRenderedFilter(activeFilter);
-      setFilterPhase("enter");
-      if (bodyRef.current) bodyRef.current.scrollTop = 0;
-      return;
-    }
-
-    setFilterPhase("exit");
-    if (tabTimerRef.current) clearTimeout(tabTimerRef.current);
-    tabTimerRef.current = setTimeout(() => {
-      tabTimerRef.current = null;
-      if (bodyRef.current) bodyRef.current.scrollTop = 0;
-      setRenderedFilter(activeFilter);
-      setFilterPhase("enter");
-    }, 105);
-
-    return () => {
-      if (tabTimerRef.current) {
-        clearTimeout(tabTimerRef.current);
-        tabTimerRef.current = null;
-      }
-    };
-  }, [activeFilter, renderedFilter]);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [activeFilter]);
 
   const isAr = lang === "ar";
   const hops = snapshot?.hops || [];
   const hasData = hops.length > 0;
-  const health = snapshot?.health || { score: 100, severity: "idle" };
+  const health = snapshot?.health || { severity: "idle" };
+
+  // No score until the path has enough samples for a verdict.
+  const scoreText = health.severity === "idle" ? "—" : `${health.score}%`;
 
   const hop1 = hops.find((h) => h.hop === 1) || null;
   const transitHops = hops.filter((h) => h.hop > 1 && !h.reachedDest);
@@ -314,7 +282,7 @@ function ReportStudioContent({
           num: "12",
           code: "Health Score",
           title: "مؤشر الجودة الذكي وعزل مصدر المشكلة",
-          liveVal: `${health.score}%`,
+          liveVal: scoreText,
           liveIsLtr: true,
           desc: "يقارن محرك التحليل الذكي في مسار أداء القفزة الأولى (الراوتر المنزلي) مع بوابة المزود ومع الوجهة النهائية في اللحظة نفسها، ليمنحك درجة تقييم مئوية ويحدد بدقة مصدر الخلل دون الحاجة إلى خبرة شبكات متقدمة.",
           good: "من 85% إلى 100% اتصال صحي ومثالي",
@@ -473,7 +441,7 @@ function ReportStudioContent({
           num: "12",
           code: "Health Score",
           title: "Automated Correlation & Bottleneck Score",
-          liveVal: `${health.score}%`,
+          liveVal: scoreText,
           liveIsLtr: true,
           desc: "Masar's diagnostic engine simultaneously correlates Hop 1 (Home Wi-Fi/LAN), Hops 2–3 (ISP Gateway), and End-to-End Target metrics to isolate the true culprit and compute an executive 0–100% reliability score.",
           good: "85% – 100% Optimal Path",
@@ -609,10 +577,10 @@ function ReportStudioContent({
     return () => ro.disconnect();
   }, [activeFilter, lang, hasData]);
 
-  const showLive = renderedFilter === "all" || renderedFilter === "live";
-  const showExports = renderedFilter === "all" || renderedFilter === "exports";
-  const showDict = renderedFilter === "all" || renderedFilter === "dictionary";
-  const showPreview = renderedFilter === "all" || renderedFilter === "preview";
+  const showLive = activeFilter === "all" || activeFilter === "live";
+  const showExports = activeFilter === "all" || activeFilter === "exports";
+  const showDict = activeFilter === "all" || activeFilter === "dictionary";
+  const showPreview = activeFilter === "all" || activeFilter === "preview";
 
   return (
     <div
@@ -620,12 +588,10 @@ function ReportStudioContent({
       lang={isAr ? "ar" : "en"}
       className="relative flex flex-col flex-1 min-h-0 overflow-hidden"
     >
-      {SectionAmbientBackground && <SectionAmbientBackground variant="mtr" />}
-
       {/* Modal Top Header */}
       <div className="relative z-10 shrink-0 px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/85">
         <div className="flex items-center gap-3">
-          <div className="masar-studio-float masar-icon-interactive relative w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/35 flex items-center justify-center text-sky-400 shrink-0 shadow-md shadow-sky-500/10">
+          <div className="relative w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-500/35 flex items-center justify-center text-sky-400 shrink-0 shadow-md shadow-sky-500/10">
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
               <polyline points="14 2 14 8 20 8" />
@@ -633,7 +599,7 @@ function ReportStudioContent({
             </svg>
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-white">
+            <h2 className="text-base sm:text-lg font-semibold text-white">
               {isAr
                 ? "مركز التقارير الاحترافية وشرح جميع البيانات المستخرجة"
                 : "Diagnostic Report Studio & Complete Extracted Data Guide"}
@@ -649,9 +615,9 @@ function ReportStudioContent({
         <button
           type="button"
           onClick={onClose}
-          className="masar-icon-btn px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-red-500/20 text-slate-300 hover:text-red-300 border border-slate-700 text-xs font-bold transition inline-flex items-center gap-1.5"
+          className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-red-500/20 text-slate-300 hover:text-red-300 border border-slate-700 text-xs font-bold transition inline-flex items-center gap-1.5"
         >
-          <span className="masar-icon-target">✕</span>
+          <span >✕</span>
           <span>{isAr ? "إغلاق" : "Close"}</span>
         </button>
       </div>
@@ -686,20 +652,15 @@ function ReportStudioContent({
                     : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/50"
                 }`}
               >
-                <span className="masar-icon-target">{STUDIO_TAB_ICONS[tab.id]}</span>
+                <span >{STUDIO_TAB_ICONS[tab.id]}</span>
                 <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
 
-        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-300 flex items-center gap-2">
+        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-300 flex items-center gap-2">
           <span className="relative flex h-2 w-2 shrink-0">
-            <span
-              className={`masar-sonar-ring absolute inline-flex h-full w-full rounded-full ${
-                hasData ? "bg-emerald-400" : "bg-sky-400"
-              }`}
-            />
             <span
               className={`relative inline-flex rounded-full h-2 w-2 ${
                 hasData ? "bg-emerald-400" : "bg-sky-400/80"
@@ -738,18 +699,14 @@ function ReportStudioContent({
         className="relative z-10 flex-1 min-h-0 p-6 overflow-y-auto overscroll-contain"
       >
         <div
-          key={renderedFilter}
-          className={`space-y-8 ${
-            filterPhase === "exit"
-              ? "masar-studio-content-exit"
-              : "masar-studio-content-enter"
-          }`}
+          key={activeFilter}
+          className="space-y-8"
         >
           {/* Confirmation Notice Inside Modal if User Just Exported/Copied */}
           {reportNotice && (
-            <div className="masar-studio-card rounded-xl bg-emerald-950/40 border border-emerald-500/40 px-4 py-3 flex items-center justify-between gap-3">
+            <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/40 px-4 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs text-emerald-300 font-semibold">
-                <StatusLottie variant="success" size={22} />
+                <StatusShape level={1} />
                 <span>{reportNotice}</span>
               </div>
             </div>
@@ -758,7 +715,7 @@ function ReportStudioContent({
           {showLive && (
             <section className="space-y-4">
               <div>
-                <h3 className="text-sm font-extrabold text-sky-400">
+                <h3 className="text-sm font-semibold text-sky-400">
                   {isAr
                     ? "أولاً: القراءة التفصيلية لبيانات اتصالك المستخرجة حالياً"
                     : "1. Live Breakdown of Your Currently Extracted Telemetry"}
@@ -772,12 +729,11 @@ function ReportStudioContent({
 
               {!hasData ? (
                 <div
-                  className="masar-studio-card masar-lift-card masar-well relative overflow-hidden rounded-2xl border border-slate-800 p-5 flex flex-col sm:flex-row items-center justify-between gap-4"
+                  className="relative overflow-hidden rounded-2xl border border-slate-800 p-5 flex flex-col sm:flex-row items-center justify-between gap-4"
                   style={{ animationDelay: "30ms" }}
                 >
                   <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-start">
                     <div className="relative w-11 h-11 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
-                      <span className="masar-sonar-ring absolute inset-0 rounded-2xl border border-sky-400/50 pointer-events-none" />
                       <svg className="w-5 h-5 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M3 12h4l3-7 4 14 3-7h4" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
@@ -798,9 +754,9 @@ function ReportStudioContent({
                   <button
                     type="button"
                     onClick={onStartTraceNow}
-                    className="group masar-cta-sheen masar-action-btn shrink-0 whitespace-nowrap active:scale-95 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_16px_-4px_rgba(14,165,233,0.38)] text-xs font-bold tracking-tight transition-all duration-300 inline-flex items-center gap-2"
+                    className="group shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border border-white/25  text-xs font-bold tracking-tight transition-all duration-300 inline-flex items-center gap-2"
                   >
-                    <span className="h-4 w-4 shrink-0 rounded-md bg-slate-950/15 text-slate-950 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-[360deg] group-hover:scale-110">
+                    <span className="h-4 w-4 shrink-0 rounded-md bg-slate-950/15 text-slate-950 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
                       <svg className="w-2.5 h-2.5 fill-current shrink-0" viewBox="0 0 12 12">
                         <path d="M2.5 1.5L10.5 6L2.5 10.5V1.5Z" />
                       </svg>
@@ -812,19 +768,19 @@ function ReportStudioContent({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div
-                      className="masar-studio-card masar-lift-card masar-well rounded-2xl border border-slate-800/90 p-4 space-y-2"
+                      className="rounded-2xl border border-slate-800/90 p-4 space-y-2"
                       style={{ animationDelay: "30ms" }}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-400">
-                          <span dir="ltr" className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-500/30">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-400">
+                          <span dir="ltr" className="font-mono text-xs px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-500/30">
                             01
                           </span>
                           <span>{isAr ? "الراوتر المحلي" : "Local Router"}</span>
                         </span>
                         <span
                           dir="ltr"
-                          className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded-full border ${toneBadgeClass(
+                          className={`text-xs font-bold font-mono px-2 py-0.5 rounded-full border ${toneBadgeClass(
                             evaluateSingleHopFront(hop1, isAr).tone
                           )}`}
                         >
@@ -835,7 +791,7 @@ function ReportStudioContent({
                             : "Silent"}
                         </span>
                       </div>
-                      <div dir="ltr" className="text-sm font-extrabold font-mono text-white truncate text-start">
+                      <div dir="ltr" className="text-sm font-semibold font-mono text-white truncate text-start">
                         {hop1?.ip || "—"}
                       </div>
                       <div className="text-xs text-slate-300 font-medium">
@@ -862,7 +818,7 @@ function ReportStudioContent({
                           "ICMP Filtered"
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                      <p className="text-xs text-slate-400 leading-relaxed">
                         {hop1 && hop1.received > 0
                           ? hop1.lossPercent > 2 || hop1.avgMs > 15
                             ? isAr
@@ -879,19 +835,19 @@ function ReportStudioContent({
 
                     {/* Card 2: ISP Gateway */}
                     <div
-                      className="masar-studio-card masar-lift-card masar-well rounded-2xl border border-slate-800/90 p-4 space-y-2"
+                      className="rounded-2xl border border-slate-800/90 p-4 space-y-2"
                       style={{ animationDelay: "75ms" }}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-400">
-                          <span dir="ltr" className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-500/30">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-400">
+                          <span dir="ltr" className="font-mono text-xs px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-500/30">
                             02
                           </span>
                           <span>{isAr ? "بوابة المزود" : "ISP Gateway"}</span>
                         </span>
                         <span
                           dir="ltr"
-                          className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded-full border ${toneBadgeClass(
+                          className={`text-xs font-bold font-mono px-2 py-0.5 rounded-full border ${toneBadgeClass(
                             evaluateSingleHopFront(ispHop, isAr).tone
                           )}`}
                         >
@@ -902,7 +858,7 @@ function ReportStudioContent({
                             : "Transit"}
                         </span>
                       </div>
-                      <div dir="ltr" className="text-sm font-extrabold font-mono text-white truncate text-start">
+                      <div dir="ltr" className="text-sm font-semibold font-mono text-white truncate text-start">
                         {ispHop?.ip || "—"}
                       </div>
                       <div className="text-xs text-slate-300 font-medium">
@@ -927,7 +883,7 @@ function ReportStudioContent({
                           "—"
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                      <p className="text-xs text-slate-400 leading-relaxed">
                         {ispHop && ispHop.received > 0
                           ? ispHop.lossPercent > 2
                             ? isAr
@@ -944,19 +900,19 @@ function ReportStudioContent({
 
                     {/* Card 3: Target End-to-End */}
                     <div
-                      className="masar-studio-card masar-lift-card masar-well rounded-2xl border border-slate-800/90 p-4 space-y-2"
+                      className="rounded-2xl border border-slate-800/90 p-4 space-y-2"
                       style={{ animationDelay: "120ms" }}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-400">
-                          <span dir="ltr" className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/30">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400">
+                          <span dir="ltr" className="font-mono text-xs px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/30">
                             03
                           </span>
                           <span>{isAr ? "الوجهة النهائية" : "Final Target"}</span>
                         </span>
                         <span
                           dir="ltr"
-                          className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded-full border ${toneBadgeClass(
+                          className={`text-xs font-bold font-mono px-2 py-0.5 rounded-full border ${toneBadgeClass(
                             evaluateSingleHopFront(destHop, isAr).tone
                           )}`}
                         >
@@ -965,7 +921,7 @@ function ReportStudioContent({
                             : "—"}
                         </span>
                       </div>
-                      <div dir="ltr" className="text-sm font-extrabold font-mono text-white truncate text-start">
+                      <div dir="ltr" className="text-sm font-semibold font-mono text-white truncate text-start">
                         {destHop?.ip || snapshot.target}
                       </div>
                       <div className="text-xs text-slate-300 font-medium">
@@ -991,7 +947,7 @@ function ReportStudioContent({
                           "—"
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                      <p className="text-xs text-slate-400 leading-relaxed">
                         {destHop && destHop.received > 0
                           ? isAr
                             ? `تم استلام ${destHop.received} من أصل ${destHop.sent} حزمة بتذبذب زمني قدره ${destHop.jitterMs.toFixed(1)} مللي ثانية.`
@@ -1004,24 +960,24 @@ function ReportStudioContent({
 
                     {/* Card 4: Overall Route Structure */}
                     <div
-                      className="masar-studio-card masar-lift-card masar-well rounded-2xl border border-slate-800/90 p-4 space-y-2"
+                      className="rounded-2xl border border-slate-800/90 p-4 space-y-2"
                       style={{ animationDelay: "165ms" }}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-400">
-                          <span dir="ltr" className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-500/30">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-400">
+                          <span dir="ltr" className="font-mono text-xs px-1.5 py-0.2 rounded bg-sky-500/15 border border-sky-500/30">
                             04
                           </span>
                           <span>{isAr ? "بنية المسار والجودة" : "Path & Health"}</span>
                         </span>
                         <span
                           dir="ltr"
-                          className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/35"
+                          className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/35"
                         >
-                          {health.score}%
+                          {scoreText}
                         </span>
                       </div>
-                      <div className="text-sm font-extrabold text-white">
+                      <div className="text-sm font-semibold text-white">
                         {isAr ? hopsCountAr : `${hopsCountEn} Total`}
                       </div>
                       <div className="text-xs text-slate-300">
@@ -1029,7 +985,7 @@ function ReportStudioContent({
                           ? `المستجيبة: ${respondingCount} • الصامتة: ${silentCount}`
                           : `${respondingCount} Responding • ${silentCount} ICMP Silent`}
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                      <p className="text-xs text-slate-400 leading-relaxed">
                         {localizedHealth?.status || ""}
                       </p>
                     </div>
@@ -1059,7 +1015,7 @@ function ReportStudioContent({
                     ].map((item, idx) => (
                       <div
                         key={idx}
-                        className="masar-studio-card masar-lift-card masar-well rounded-2xl border border-slate-800/90 p-4 space-y-1.5"
+                        className="rounded-2xl border border-slate-800/90 p-4 space-y-1.5"
                         style={{ animationDelay: `${180 + idx * 45}ms` }}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -1067,7 +1023,7 @@ function ReportStudioContent({
                             {item.title}
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${toneBadgeClass(
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${toneBadgeClass(
                               item.data.tone
                             )}`}
                           >
@@ -1088,7 +1044,7 @@ function ReportStudioContent({
           {showExports && (
             <section className="space-y-4">
               <div>
-                <h3 className="text-sm font-extrabold text-sky-400">
+                <h3 className="text-sm font-semibold text-sky-400">
                   {isAr
                     ? "ثانياً: صيغ التصدير الاحترافية ومحتوى كل ملف"
                     : "2. Professional Export Formats & What Each Report Contains"}
@@ -1104,7 +1060,7 @@ function ReportStudioContent({
                 {exportFormatCards.map((card, idx) => (
                   <div
                     key={card.id}
-                    className={`masar-studio-card masar-lift-card masar-well masar-icon-btn relative overflow-hidden rounded-2xl border p-4 flex flex-col justify-between gap-3 ${
+                    className={`relative overflow-hidden rounded-2xl border p-4 flex flex-col justify-between gap-3 ${
                       card.primary
                         ? "border-sky-500/40 bg-sky-950/20"
                         : "border-slate-800/90"
@@ -1126,15 +1082,15 @@ function ReportStudioContent({
                           >
                             {EXPORT_FORMAT_ICONS[card.id]}
                           </span>
-                          <span className="text-sm font-extrabold text-white truncate">
+                          <span className="text-sm font-semibold text-white truncate">
                             {card.title}
                           </span>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">
                           {card.badge}
                         </span>
                       </div>
-                      <div className="text-[11px] font-semibold text-emerald-400">
+                      <div className="text-xs font-semibold text-emerald-400">
                         {card.sub}
                       </div>
                       <p className="text-xs text-slate-400 leading-relaxed">
@@ -1146,13 +1102,13 @@ function ReportStudioContent({
                       type="button"
                       disabled={!hasData}
                       onClick={card.onClick}
-                      className={`group masar-cta-sheen masar-action-btn w-full py-2 px-3 rounded-xl text-xs font-extrabold tracking-tight transition-all duration-300 border flex items-center justify-center gap-2 ${
+                      className={`group w-full py-2 px-3 rounded-xl text-xs font-semibold tracking-tight transition-all duration-300 border flex items-center justify-center gap-2 ${
                         !hasData
                           ? "bg-slate-900 text-slate-500 border-slate-800 cursor-not-allowed opacity-65"
                           : card.activeFeedback
                           ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                           : card.primary
-                          ? "bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-4px_rgba(14,165,233,0.4)]"
+                          ? "bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border-white/25 "
                           : "bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-sky-300 border-slate-700"
                       }`}
                     >
@@ -1160,8 +1116,8 @@ function ReportStudioContent({
                         <span
                           className={`h-5 w-5 rounded-lg flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                             card.primary && !card.activeFeedback
-                              ? "bg-slate-950/15 text-slate-950 group-hover:scale-110 group-hover:-translate-y-0.5"
-                              : "bg-sky-500/15 text-sky-400 group-hover:scale-110 group-hover:-translate-y-0.5"
+                              ? "bg-slate-950/15 text-slate-950"
+                              : "bg-sky-500/15 text-sky-400"
                           }`}
                         >
                           {EXPORT_FORMAT_ICONS[card.id]}
@@ -1184,7 +1140,7 @@ function ReportStudioContent({
           {showDict && (
             <section className="space-y-4">
               <div>
-                <h3 className="text-sm font-extrabold text-sky-400">
+                <h3 className="text-sm font-semibold text-sky-400">
                   {isAr
                     ? "ثالثاً: الدليل التفصيلي الشامل لجميع البيانات والمؤشرات المستخرجة (12 مؤشراً)"
                     : "3. Complete Detailed Dictionary of All Extracted Metrics (12 Metrics)"}
@@ -1200,7 +1156,7 @@ function ReportStudioContent({
                 {metricCards.map((m, idx) => (
                   <div
                     key={m.num}
-                    className="masar-studio-card masar-lift-card masar-well masar-icon-btn rounded-2xl border border-slate-800/90 p-4 flex flex-col justify-between gap-3"
+                    className="rounded-2xl border border-slate-800/90 p-4 flex flex-col justify-between gap-3"
                     style={{ animationDelay: `${Math.min(idx, 11) * 32}ms` }}
                   >
                     <div className="space-y-2">
@@ -1208,7 +1164,7 @@ function ReportStudioContent({
                         <div className="flex items-center gap-2">
                           <span
                             dir="ltr"
-                            className="masar-icon-target text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                            className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30"
                           >
                             {m.num}
                           </span>
@@ -1218,13 +1174,13 @@ function ReportStudioContent({
                         </div>
                         <span
                           dir="ltr"
-                          className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300"
+                          className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300"
                         >
                           {m.code}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[11px]">
+                      <div className="flex items-center gap-2 text-xs">
                         <span className="text-slate-400 font-semibold">
                           {isAr ? "القيمة المستخرجة:" : "Extracted Value:"}
                         </span>
@@ -1244,7 +1200,7 @@ function ReportStudioContent({
                     </div>
 
                     {/* Threshold Reference Strip */}
-                    <div className="pt-2 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10.5px]">
+                    <div className="pt-2 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs">
                       <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-2 py-1 text-emerald-300 font-medium">
                         <span className="font-bold block">
                           {isAr ? "● الطبيعي السليم" : "● Healthy"}
@@ -1272,12 +1228,12 @@ function ReportStudioContent({
 
           {showPreview && (
             <section
-              className="masar-studio-card space-y-3"
+              className="space-y-3"
               style={{ animationDelay: "60ms" }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-extrabold text-sky-400">
+                  <h3 className="text-sm font-semibold text-sky-400">
                     {isAr
                       ? "رابعاً: معاينة حية للتقرير النصي المستخرج"
                       : "4. Live Preview of Extracted Support Report"}
@@ -1293,9 +1249,9 @@ function ReportStudioContent({
                   <button
                     type="button"
                     onClick={onCopySummary}
-                    className="group masar-cta-sheen masar-action-btn px-3.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold transition-all duration-300 inline-flex items-center gap-2"
+                    className="group px-3.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold transition-all duration-300 inline-flex items-center gap-2"
                   >
-                    <span className="h-4 w-4 rounded-md bg-sky-500/20 text-sky-300 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-12">
+                    <span className="h-4 w-4 rounded-md bg-sky-500/20 text-sky-300 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
                       {EXPORT_FORMAT_ICONS.copy}
                     </span>
                     <span>
@@ -1314,14 +1270,14 @@ function ReportStudioContent({
               {hasData ? (
                 <pre
                   dir={isAr ? "rtl" : "ltr"}
-                  className={`masar-well rounded-2xl border border-slate-800 p-4 text-[11px] font-mono leading-relaxed overflow-x-auto max-h-72 select-text whitespace-pre-wrap ${
-                    uiTheme === "light" ? "text-slate-800" : "text-slate-300"
+                  className={`rounded-2xl border border-slate-800 p-4 text-xs font-mono leading-relaxed overflow-x-auto max-h-72 select-text whitespace-pre-wrap ${
+                    "text-slate-300"
                   }`}
                 >
                   {previewText}
                 </pre>
               ) : (
-                <div className="masar-well rounded-2xl border border-slate-800 p-4 text-xs text-slate-400 text-center">
+                <div className="rounded-2xl border border-slate-800 p-4 text-xs text-slate-400 text-center">
                   {isAr
                     ? "ستظهر المعاينة الكاملة للتقرير المستخرج هنا فور بدء فحص المسار."
                     : "The live formatted diagnostic report preview will appear here once a trace starts."}

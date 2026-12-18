@@ -123,6 +123,14 @@ func evaluateHopForReport(h mtr.HopStat, isAr bool) hopEvaluationInfo {
 	}
 }
 
+// scoreText leaves the score out while the path has no verdict yet.
+func scoreText(h mtr.HealthReport) string {
+	if h.Severity == "idle" || h.Severity == "" {
+		return "—"
+	}
+	return fmt.Sprintf("%d%%", h.Score)
+}
+
 func localizeVerdictForReport(snap mtr.TraceSnapshot, isAr bool) (string, string, string) {
 	if !isAr {
 		sev := strings.ToUpper(snap.Health.Severity)
@@ -153,6 +161,20 @@ func localizeVerdictForReport(snap mtr.TraceSnapshot, isAr bool) (string, string
 		sevAr = "خلل حرج يتطلب المعالجة"
 	case "idle":
 		sevAr = "جاهز للفحص"
+		if len(snap.Hops) > 0 {
+			sevAr = "العينات غير كافية للحكم"
+		}
+	}
+
+	if strings.Contains(st, "Measuring") || strings.Contains(st, "Initializing") {
+		return sevAr, "لم تكتمل العينات بعد", fmt.Sprintf("يحتاج الحكم على المسار إلى %d عينة على الأقل. القراءات أدناه أولية.", mtr.MinHealthSamples)
+	}
+	if strings.Contains(st, "High Latency or Jitter") {
+		detail := "الحزم تصل، لكن زمن الاستجابة مرتفع أو غير مستقر."
+		if finalHop != nil {
+			detail = fmt.Sprintf("الحزم تصل إلى الوجهة (%s)، لكن متوسط زمن الاستجابة %.1f مللي ثانية والتذبذب %.1f مللي ثانية، ونسبة الفقد %.1f%%.", finalHop.IP, finalHop.AvgMs, finalHop.JitterMs, finalHop.LossPercent)
+		}
+		return sevAr, "الاتصال يعمل، لكن الاستجابة مرتفعة أو متذبذبة", detail
 	}
 
 	if strings.Contains(st, "Local Network") {
@@ -347,7 +369,7 @@ func BuildDetailedSupportReport(snap mtr.TraceSnapshot, lang string) string {
 		b.WriteString("==============================================================================================================\n")
 		b.WriteString(fmt.Sprintf("• الهدف المفحوص               : %s (عنوان IP المحلل: %s)\n", snap.Target, snap.ResolvedIP))
 		b.WriteString(fmt.Sprintf("• تاريخ ووقت التقرير          : %s (آخر تحديث: %s)\n", nowStr, snap.UpdatedAt))
-		b.WriteString(fmt.Sprintf("• مؤشر جودة الاتصال الكلي     : %d%% [%s]\n", snap.Health.Score, sevLabel))
+		b.WriteString(fmt.Sprintf("• مؤشر جودة الاتصال الكلي     : %s [%s]\n", scoreText(snap.Health), sevLabel))
 		b.WriteString(fmt.Sprintf("• الخلاصة التشخيصية التلقائية : %s\n", statusTitle))
 		b.WriteString(fmt.Sprintf("• التفصيل الفني والتوصية      : %s\n", detailText))
 		b.WriteString("--------------------------------------------------------------------------------------------------------------\n")
@@ -403,7 +425,7 @@ func BuildDetailedSupportReport(snap mtr.TraceSnapshot, lang string) string {
 	b.WriteString("==============================================================================================================\n")
 	b.WriteString(fmt.Sprintf("• Target Host         : %s (Resolved IP: %s)\n", snap.Target, snap.ResolvedIP))
 	b.WriteString(fmt.Sprintf("• Report Timestamp    : %s (Last Sample: %s)\n", nowStr, snap.UpdatedAt))
-	b.WriteString(fmt.Sprintf("• Overall Health Score: %d%% [%s]\n", snap.Health.Score, sevLabel))
+	b.WriteString(fmt.Sprintf("• Overall Health Score: %s [%s]\n", scoreText(snap.Health), sevLabel))
 	b.WriteString(fmt.Sprintf("• Automated Verdict   : %s\n", statusTitle))
 	b.WriteString(fmt.Sprintf("• Diagnostic Analysis : %s\n", detailText))
 	b.WriteString("--------------------------------------------------------------------------------------------------------------\n")
@@ -618,7 +640,7 @@ func BuildDetailedCSVReport(snap mtr.TraceSnapshot, lang string) string {
 	if isAr {
 		_ = w.Write([]string{fmt.Sprintf("تقرير مسار (Masar %s) الرسمي لتشخيص الشبكة", verTag), nowStr})
 		_ = w.Write([]string{"الهدف المفحوص", sanitizeCSVCell(snap.Target), "عنوان IP المحلل", sanitizeCSVCell(snap.ResolvedIP)})
-		_ = w.Write([]string{"مؤشر الجودة الكلي", fmt.Sprintf("%d%% (%s)", snap.Health.Score, sevLabel), "الخلاصة", statusTitle})
+		_ = w.Write([]string{"مؤشر الجودة الكلي", fmt.Sprintf("%s (%s)", scoreText(snap.Health), sevLabel), "الخلاصة", statusTitle})
 		_ = w.Write([]string{"التفصيل التشخيصي", detailText})
 		_ = w.Write([]string{})
 		_ = w.Write([]string{
@@ -630,7 +652,7 @@ func BuildDetailedCSVReport(snap mtr.TraceSnapshot, lang string) string {
 	} else {
 		_ = w.Write([]string{fmt.Sprintf("Masar %s — Official Network Diagnostic CSV Report", verTag), nowStr})
 		_ = w.Write([]string{"Target Host", sanitizeCSVCell(snap.Target), "Resolved IP", sanitizeCSVCell(snap.ResolvedIP)})
-		_ = w.Write([]string{"Health Score", fmt.Sprintf("%d%% (%s)", snap.Health.Score, sevLabel), "Verdict", statusTitle})
+		_ = w.Write([]string{"Health Score", fmt.Sprintf("%s (%s)", scoreText(snap.Health), sevLabel), "Verdict", statusTitle})
 		_ = w.Write([]string{"Diagnostic Detail", detailText})
 		_ = w.Write([]string{})
 		_ = w.Write([]string{
@@ -1005,7 +1027,7 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
     <div class="score-panel">
       <div>
         <div style="font-size:11px;color:#64748b;font-weight:700;">%s</div>
-        <div class="score-val" dir="ltr">%d%%</div>
+        <div class="score-val" dir="ltr">%s</div>
         <div style="font-size:11px;font-weight:700;color:%s;margin-top:2px;">%s</div>
       </div>
       <button class="print-btn no-print" onclick="window.print()">%s</button>
@@ -1066,7 +1088,7 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 		html.EscapeString(docTitle),
 		subMeta,
 		html.EscapeString(scoreHeading),
-		snap.Health.Score,
+		scoreText(snap.Health),
 		scoreColor, html.EscapeString(sevLabel),
 		html.EscapeString(printBtnText),
 		html.EscapeString(statusTitle),

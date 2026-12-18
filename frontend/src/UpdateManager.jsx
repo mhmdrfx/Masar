@@ -409,7 +409,7 @@ export function UpdateNotifier({ lang = "ar" }) {
   return (
     <div
       dir={lang === "ar" ? "rtl" : "ltr"}
-      className="masar-card-slide-in fixed bottom-5 start-5 z-[60] w-[min(410px,calc(100vw-2.5rem))] rounded-3xl border border-sky-500/50 bg-slate-950/95 backdrop-blur-xl shadow-2xl shadow-sky-950/60 p-4 sm:p-5 space-y-3.5"
+      className="masar-card-slide-in fixed bottom-5 start-5 z-[60] w-[min(410px,calc(100vw-2.5rem))] rounded-3xl border border-sky-500/50 bg-slate-900 shadow-2xl shadow-sky-950/60 p-4 sm:p-5 space-y-3.5"
     >
       {/* Glow highlight header */}
       <div className="flex items-start justify-between gap-3">
@@ -441,7 +441,7 @@ export function UpdateNotifier({ lang = "ar" }) {
 
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-extrabold text-white">
+              <span className="text-sm font-semibold text-white">
                 {s.status === "uptodate"
                   ? tx.upToDate
                   : s.status === "error"
@@ -488,7 +488,7 @@ export function UpdateNotifier({ lang = "ar" }) {
               v{s.version}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-400 leading-relaxed">
             {lang === "ar"
               ? "تم فحص الإصدار بنجاح ومطابقته مع مستودع GitHub الرسمي."
               : "Verified cleanly against the official GitHub releases repository."}
@@ -506,7 +506,7 @@ export function UpdateNotifier({ lang = "ar" }) {
       {/* Release Notes for new version */}
       {s.status === "available" && notes && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
+          <div className="text-xs font-bold text-sky-400 flex items-center gap-1.5">
             <span>✦</span>
             <span>{tx.whatsNew}</span>
           </div>
@@ -529,9 +529,9 @@ export function UpdateNotifier({ lang = "ar" }) {
             <button
               type="button"
               onClick={installUpdate}
-              className="group masar-cta-sheen masar-action-btn active:scale-95 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border border-white/25 text-xs font-extrabold tracking-tight shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-4px_rgba(14,165,233,0.4)] transition-all duration-300 flex items-center gap-2"
+              className="group px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border border-white/25 text-xs font-semibold tracking-tight  transition-all duration-300 flex items-center gap-2"
             >
-              <span className="h-5 w-5 rounded-lg bg-slate-950/15 text-slate-950 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:translate-y-0.5">
+              <span className="h-5 w-5 rounded-lg bg-slate-950/15 text-slate-950 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <path d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -549,7 +549,7 @@ export function UpdateNotifier({ lang = "ar" }) {
             <button
               type="button"
               onClick={() => setState({ cardOpen: false })}
-              className="masar-cta-sheen masar-action-btn px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition active:scale-95"
+              className="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition"
             >
               {lang === "ar" ? "حسناً، فهمت" : "Got it"}
             </button>
@@ -559,9 +559,9 @@ export function UpdateNotifier({ lang = "ar" }) {
             <button
               type="button"
               onClick={() => checkForUpdates({ silent: false })}
-              className="group masar-cta-sheen masar-action-btn px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border border-white/25 text-xs font-extrabold transition-all duration-300 active:scale-95 flex items-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-4px_rgba(14,165,233,0.4)]"
+              className="group px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border border-white/25 text-xs font-semibold transition-all duration-300 flex items-center gap-2 "
             >
-              <span className="h-5 w-5 rounded-lg bg-slate-950/15 text-slate-950 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-180 group-hover:scale-110">
+              <span className="h-5 w-5 rounded-lg bg-slate-950/15 text-slate-950 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
                   <path d="M21 12a9 9 0 0 0-15.5-6.36L3 8" strokeLinecap="round" strokeLinejoin="round" />
                   <path d="M3 3v5h5" strokeLinecap="round" strokeLinejoin="round" />
@@ -578,7 +578,7 @@ export function UpdateNotifier({ lang = "ar" }) {
               <button
                 type="button"
                 onClick={() => setState({ cardOpen: false })}
-                className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-bold border border-slate-800 transition active:scale-95"
+                className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-bold border border-slate-800 transition"
               >
                 {tx.later}
               </button>
@@ -625,13 +625,13 @@ export function UpdateSettingsPanel({ lang = "ar" }) {
   return (
     <section className="space-y-3">
       <div>
-        <h3 className="text-sm font-extrabold text-sky-400 uppercase tracking-wider">
+        <h3 className="font-semibold text-white" style={{ fontSize: 15 }}>
           {tx.sectionTitle}
         </h3>
         <p className="text-xs text-slate-400 mt-0.5">{tx.sectionDesc}</p>
       </div>
 
-      <div className="masar-well rounded-2xl border border-slate-800/90 bg-slate-950/80 p-4 sm:p-5 space-y-4 shadow-xl">
+      <div className="rounded-2xl border border-slate-800/90 bg-slate-950/80 p-4 sm:p-5 space-y-4 shadow-xl">
         {/* Row 1: Current Version & Executive Vector Check Button */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -645,13 +645,13 @@ export function UpdateSettingsPanel({ lang = "ar" }) {
               <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-200">
                 <span className="font-semibold text-slate-400">{tx.currentVersion}:</span>
                 <span
-                  className="font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/35 shadow-sm"
+                  className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/35 shadow-sm"
                   dir="ltr"
                 >
                   v{s.version || "1.0.0"}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
+              <div className="text-xs text-slate-400 mt-0.5">
                 {lang === "ar"
                   ? "قناة التحديث الرسمية عبر GitHub • محمية ببصمة SHA-256"
                   : "Official GitHub Release Channel • SHA-256 Checksum Verified"}
@@ -663,17 +663,17 @@ export function UpdateSettingsPanel({ lang = "ar" }) {
             type="button"
             disabled={isChecking || s.status === "downloading"}
             onClick={() => checkForUpdates({ silent: false })}
-            className={`group masar-cta-sheen masar-action-btn shrink-0 whitespace-nowrap active:scale-95 px-3.5 py-2 rounded-xl text-xs font-bold tracking-tight transition-all duration-300 flex items-center gap-2 border ${
+            className={`group shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold tracking-tight transition-all duration-300 flex items-center gap-2 border ${
               isChecking
                 ? "bg-sky-500/20 text-sky-200 border-sky-400/50 cursor-wait ring-2 ring-sky-500/25"
-                : "bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_16px_-4px_rgba(14,165,233,0.38)]"
+                : "bg-gradient-to-r from-sky-500 via-sky-400 to-cyan-400 hover:from-sky-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 border-white/25 "
             }`}
           >
             <span
               className={`h-4 w-4 shrink-0 rounded-md flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isChecking
                   ? "bg-sky-400/20 text-sky-300"
-                  : "bg-slate-950/15 text-slate-950 group-hover:rotate-180 group-hover:scale-110"
+                  : "bg-slate-950/15 text-slate-950"
               }`}
             >
               <svg
@@ -715,7 +715,7 @@ export function UpdateSettingsPanel({ lang = "ar" }) {
             <button
               type="button"
               onClick={() => setState({ cardOpen: true })}
-              className="text-[11px] text-sky-400 hover:text-sky-300 underline underline-offset-2"
+              className="text-xs text-sky-400 hover:text-sky-300 underline underline-offset-2"
             >
               {lang === "ar" ? "عرض التفاصيل" : "View details"}
             </button>
@@ -734,7 +734,7 @@ export function UpdateSettingsPanel({ lang = "ar" }) {
               </svg>
               <span>{tx.availableShort(s.info.latestVersion)}</span>
             </span>
-            <span className="text-[11px] text-sky-400 underline">{lang === "ar" ? "افتح البطاقة" : "Open card"} →</span>
+            <span className="text-xs text-sky-400 underline">{lang === "ar" ? "افتح البطاقة" : "Open card"} →</span>
           </button>
         )}
 
@@ -774,7 +774,7 @@ export function UpdateSettingsPanel({ lang = "ar" }) {
         </div>
 
         {/* Row 3: Meta & Winget hint */}
-        <div className="text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pt-1">
+        <div className="text-xs text-slate-400 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pt-1">
           {checkedAt && !Number.isNaN(checkedAt.getTime()) && (
             <span>
               {tx.lastChecked}:{" "}

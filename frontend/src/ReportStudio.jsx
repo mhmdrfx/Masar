@@ -17,7 +17,8 @@ function formatEnglishCount(n, singular, plural) {
 export function buildBrowserDetailedReport(snap, lang = "ar", localizedHealth = null, customVersion = "") {
   const isAr = lang === "ar";
   const hops = snap?.hops || [];
-  const health = snap?.health || { score: 100, severity: "idle", status: "", detail: "" };
+  const health = snap?.health || { severity: "idle", status: "", detail: "" };
+  const scoreText = health.severity === "idle" ? "—" : `${health.score}%`;
   const verdictTitle = localizedHealth?.status || health.status || "";
   const verdictDetail = localizedHealth?.detail || health.detail || "";
   const verStr = customVersion ? `v${customVersion}` : "v1.x";
@@ -51,7 +52,7 @@ export function buildBrowserDetailedReport(snap, lang = "ar", localizedHealth = 
       "[أولاً] الملخص التنفيذي للفحص",
       `• الهدف المفحوص          : ${snap?.target || "—"} (${snap?.resolvedIp || "—"})`,
       `• وقت استخراج التقرير    : ${nowStr} (آخر تحديث: ${snap?.updatedAt || "—"})`,
-      `• مؤشر جودة الاتصال      : ${health.score}%`,
+      `• مؤشر جودة الاتصال      : ${scoreText}`,
       `• التشخيص الذكي التلقائي : ${verdictTitle}`,
       `• التفسير الفني المفصل   : ${verdictDetail}`,
       "----------------------------------------------------------------------------------------------------------------",
@@ -105,7 +106,7 @@ export function buildBrowserDetailedReport(snap, lang = "ar", localizedHealth = 
     "[1] EXECUTIVE SUMMARY",
     `• Target Endpoint        : ${snap?.target || "—"} (${snap?.resolvedIp || "—"})`,
     `• Generated At           : ${nowStr} (Last Sample: ${snap?.updatedAt || "—"})`,
-    `• Connection Health Score: ${health.score}% [${(health.severity || "idle").toUpperCase()}]`,
+    `• Connection Health Score: ${scoreText} [${(health.severity || "idle").toUpperCase()}]`,
     `• Automated Verdict      : ${verdictTitle}`,
     `• Technical Detail       : ${verdictDetail}`,
     "----------------------------------------------------------------------------------------------------------------",
@@ -260,7 +261,7 @@ export function buildBrowserHTMLReport(snap, lang = "ar", localizedHealth = null
 </html>`;
 }
 
-function evaluateSingleHopFront(h, isAr) {
+export function evaluateSingleHopFront(h, isAr) {
   if (!h || !h.ip || (h.received === 0 && h.lossPercent === 0)) {
     return {
       tone: "slate",
@@ -445,183 +446,6 @@ export function evaluateReadinessFront(destHop, isAr) {
   }
 
   return { gaming, calls, streaming };
-}
-
-export function ExportToolbarCapsule({
-  lang,
-  hopsCount,
-  copyFeedback,
-  exportFeedback,
-  onCopySummary,
-  onExportReport,
-  onOpenStudio,
-}) {
-  const isAr = lang === "ar";
-  const hasData = hopsCount > 0;
-
-  const labels = isAr
-    ? {
-        copy: "نسخ التقرير",
-        copied: "تم النسخ",
-        pdf: "تقرير PDF",
-        saved: "تم الحفظ",
-        guide: "شرح البيانات والتقارير",
-        needTraceTip: "ابدأ فحص المسار أولاً لاستخراج وتصدير القراءات الحية",
-        copyTip: "نسخ التقرير التشخيصي المفصل مع شرح المؤشرات إلى الحافظة",
-        pdfTip: "تصدير التقرير الرسمي المنسق للطباعة والحفظ بصيغة PDF",
-        jsonTip: "تصدير كافة البيانات المستخرجة والمنحنيات بصيغة JSON",
-        csvTip: "تصدير جدول القراءات وشرح المصطلحات لبرنامج Excel بصيغة CSV",
-        guideTip: "فتح نافذة التحليل التفصيلي وشرح جميع البيانات المستخرجة",
-      }
-    : {
-        copy: "Copy Summary",
-        copied: "Copied",
-        pdf: "PDF Report",
-        saved: "Saved",
-        guide: "Data & Report Guide",
-        needTraceTip: "Start a trace first to export live extracted telemetry",
-        copyTip: "Copy full executive diagnostic summary & metric guide to clipboard",
-        pdfTip: "Export official printable A4/Letter HTML/PDF diagnostic report",
-        jsonTip: "Export structured telemetry, 60s history & field glossary as JSON",
-        csvTip: "Export Excel-ready UTF-8 CSV table with hop interpretations",
-        guideTip: "Open interactive breakdown & complete guide to all extracted data",
-      };
-
-  const exportItems = [
-    {
-      fmt: "html",
-      label: labels.pdf,
-      tip: hasData ? labels.pdfTip : labels.needTraceTip,
-      accent: true,
-      icon: (
-        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <polyline points="14 2 14 8 20 8" />
-          <line x1="8" y1="13" x2="16" y2="13" />
-          <line x1="8" y1="17" x2="13" y2="17" />
-        </svg>
-      ),
-    },
-    {
-      fmt: "json",
-      label: "JSON",
-      tip: hasData ? labels.jsonTip : labels.needTraceTip,
-      mono: true,
-      icon: (
-        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1" />
-          <path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1" />
-        </svg>
-      ),
-    },
-    {
-      fmt: "csv",
-      label: "CSV",
-      tip: hasData ? labels.csvTip : labels.needTraceTip,
-      mono: true,
-      icon: (
-        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <line x1="3" y1="9" x2="21" y2="9" />
-          <line x1="3" y1="15" x2="21" y2="15" />
-          <line x1="9" y1="3" x2="9" y2="21" />
-        </svg>
-      ),
-    },
-  ];
-
-  return (
-    <div className="masar-well flex flex-wrap items-center bg-slate-950 border border-slate-700/80 rounded-xl p-1 gap-1 shadow-sm">
-      {/* 1. Copy Summary Button */}
-      <button
-        type="button"
-        onClick={onCopySummary}
-        disabled={!hasData}
-        title={hasData ? labels.copyTip : labels.needTraceTip}
-        className={`group masar-cta-sheen masar-action-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 border ${
-          !hasData
-            ? "text-slate-400 opacity-60 border-transparent cursor-not-allowed"
-            : copyFeedback
-            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm"
-            : "bg-slate-900/90 text-slate-200 border-slate-800/90 hover:bg-sky-500/15 hover:text-sky-300 hover:border-sky-500/35"
-        }`}
-      >
-        <span className="inline-flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-115 group-hover:rotate-12">
-          {copyFeedback ? (
-            <svg className="w-3.5 h-3.5 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          ) : (
-            <svg className="w-3.5 h-3.5 shrink-0 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="9" y="9" width="13" height="13" rx="2" />
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
-          )}
-        </span>
-        <span>{copyFeedback ? labels.copied : labels.copy}</span>
-      </button>
-
-      <span className="h-4 w-px bg-slate-800 mx-0.5" />
-
-      {/* 2. File Export Buttons: PDF Report, JSON, CSV */}
-      {exportItems.map((item) => {
-        const isSaved = exportFeedback === item.fmt.toUpperCase();
-        return (
-          <button
-            key={item.fmt}
-            type="button"
-            disabled={!hasData}
-            title={item.tip}
-            onClick={() => onExportReport(item.fmt)}
-            className={`group masar-cta-sheen masar-action-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 border ${
-              item.mono ? "font-mono" : ""
-            } ${
-              !hasData
-                ? "text-slate-400 opacity-60 border-transparent cursor-not-allowed"
-                : isSaved
-                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm"
-                : item.accent
-                ? "bg-sky-950/60 text-sky-300 border-sky-500/30 hover:bg-sky-500/20 hover:border-sky-500/50"
-                : "bg-slate-900/80 text-slate-200 border-slate-800/80 hover:bg-slate-800 hover:text-sky-300 hover:border-sky-500/35"
-            }`}
-          >
-            <span className="inline-flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-115 group-hover:-translate-y-0.5">
-              {isSaved ? (
-                <svg className="w-3.5 h-3.5 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              ) : (
-                item.icon
-              )}
-            </span>
-            <span>{isSaved ? labels.saved : item.label}</span>
-          </button>
-        );
-      })}
-
-      <span className="h-4 w-px bg-slate-800 mx-0.5" />
-
-      {/* 3. Always-Accessible Interactive Data & Report Guide Studio Button */}
-      <button
-        type="button"
-        onClick={onOpenStudio}
-        title={labels.guideTip}
-        className="group masar-cta-sheen masar-action-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 shadow-sm"
-      >
-        <span className="h-4 w-4 rounded-md bg-emerald-500/20 text-emerald-300 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-[360deg] group-hover:scale-110">
-          <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4" strokeLinecap="round" />
-            <path d="M12 8h.01" strokeLinecap="round" />
-          </svg>
-        </span>
-        <span>{labels.guide}</span>
-        {hasData && (
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-        )}
-      </button>
-    </div>
-  );
 }
 
 const EXPORT_FORMAT_ICONS = {

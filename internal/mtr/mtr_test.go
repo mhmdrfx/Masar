@@ -96,30 +96,30 @@ func TestSilentRouterLossFilteringAndSharedCache(t *testing.T) {
 	eng.maxDestTTL = 4
 	// Hop 1: Healthy home router
 	eng.hops[1].ip = "192.168.1.1"
-	eng.hops[1].sent = 10
-	eng.hops[1].received = 10
-	eng.hops[1].sumMs = 15.0
+	eng.hops[1].sent = 20
+	eng.hops[1].received = 20
+	eng.hops[1].sumMs = 30.0
 	eng.hops[1].lastMs = 1.5
 	eng.hops[1].bestMs = 1.2
 	eng.hops[1].worstMs = 2.0
 
 	// Hop 2: Silent ISP transit router (0 replies, filtering ICMP Time-Exceeded)
 	eng.hops[2].ip = ""
-	eng.hops[2].sent = 10
+	eng.hops[2].sent = 20
 	eng.hops[2].received = 0
 
 	// Hop 3: International transit router (cached in sharedGeo & sharedDNS)
 	eng.hops[3].ip = "80.231.100.1"
-	eng.hops[3].sent = 10
-	eng.hops[3].received = 10
-	eng.hops[3].sumMs = 280.0
+	eng.hops[3].sent = 20
+	eng.hops[3].received = 20
+	eng.hops[3].sumMs = 560.0
 	eng.hops[3].lastMs = 28.0
 
 	// Hop 4: Final target destination with 0% loss
 	eng.hops[4].ip = "8.8.8.8"
-	eng.hops[4].sent = 10
-	eng.hops[4].received = 10
-	eng.hops[4].sumMs = 320.0
+	eng.hops[4].sent = 20
+	eng.hops[4].received = 20
+	eng.hops[4].sumMs = 640.0
 	eng.hops[4].lastMs = 32.0
 	eng.hops[4].reachedDest = true
 	eng.mu.Unlock()
@@ -147,9 +147,9 @@ func TestSilentRouterLossFilteringAndSharedCache(t *testing.T) {
 func TestEvaluateHealthScenarios(t *testing.T) {
 	// 1. Healthy route even when Hop 1 (Local Router) drops ICMP completely
 	silentRouterHealthyDest := []HopStat{
-		{Hop: 1, IP: "", Sent: 10, Received: 0, LossPercent: 0},
-		{Hop: 2, IP: "10.20.30.1", Sent: 10, Received: 10, LossPercent: 0, AvgMs: 8.5, JitterMs: 1.1},
-		{Hop: 3, IP: "1.1.1.1", Sent: 10, Received: 10, LossPercent: 0, AvgMs: 18.2, JitterMs: 1.4, ReachedDest: true},
+		{Hop: 1, IP: "", Sent: 20, Received: 0, LossPercent: 0},
+		{Hop: 2, IP: "10.20.30.1", Sent: 20, Received: 20, LossPercent: 0, AvgMs: 8.5, JitterMs: 1.1},
+		{Hop: 3, IP: "1.1.1.1", Sent: 20, Received: 20, LossPercent: 0, AvgMs: 18.2, JitterMs: 1.4, ReachedDest: true},
 	}
 	res1 := EvaluateHealth(silentRouterHealthyDest)
 	if res1.Severity != "healthy" || res1.CulpritHop != 0 {
@@ -210,6 +210,71 @@ func TestEvaluateHealthScenarios(t *testing.T) {
 	res6 := EvaluateHealth(icmpRateLimitedTransit)
 	if res6.Severity != "healthy" || res6.CulpritHop != 0 {
 		t.Errorf("ICMP rate-limiting at intermediate hop falsely alerted: %+v", res6)
+	}
+}
+
+func TestEvaluateHealthIsHonestAboutSmallSamplesAndSlowPaths(t *testing.T) {
+	path := func(sent, received int, avg, jitter float64) []HopStat {
+		loss := float64(sent-received) / float64(sent) * 100
+		return []HopStat{
+			{Hop: 1, IP: "192.168.1.1", Sent: sent, Received: sent, AvgMs: 1.5},
+			{Hop: 4, IP: "8.8.8.8", Sent: sent, Received: received, LossPercent: loss, AvgMs: avg, JitterMs: jitter, ReachedDest: true},
+		}
+	}
+
+	if r := EvaluateHealth(nil); r.Score != 0 || r.Severity != "idle" {
+		t.Errorf("no data must not score, got %+v", r)
+	}
+	if r := EvaluateHealth(path(19, 18, 20, 1)); r.Severity != "idle" || r.Score != 0 {
+		t.Errorf("19 samples must still be collecting, got %+v", r)
+	}
+	if r := EvaluateHealth(path(20, 19, 20, 1)); r.Severity != "healthy" || r.Score != 78 {
+		t.Errorf("one lost packet must lower the score without an alarm, got %+v", r)
+	}
+	if r := EvaluateHealth(path(20, 18, 20, 1)); r.Severity != "critical" {
+		t.Errorf("10%% loss must be critical, got %+v", r)
+	}
+	if r := EvaluateHealth(path(60, 60, 60, 11)); r.Severity != "healthy" || r.Score != 81 {
+		t.Errorf("score must not be raised to a floor, got %+v", r)
+	}
+	if r := EvaluateHealth(path(60, 60, 130, 12)); r.Severity != "warning" || r.Score != 56 {
+		t.Errorf("a slow path must warn, got %+v", r)
+	}
+}
+
+func TestLabelPrivateHops(t *testing.T) {
+	hops := []HopStat{
+		{Hop: 1, IP: "192.168.1.1", Location: "Local LAN / Gateway"},
+		{Hop: 2, IP: "192.168.0.1", Location: "Local LAN / Gateway"},
+		{Hop: 3, IP: "203.0.113.43", Location: "SA • Riyadh"},
+		{Hop: 4, IP: "", Location: ""},
+		{Hop: 5, IP: "10.20.0.80", Location: "Local LAN / Gateway"},
+	}
+	labelPrivateHops(hops)
+	want := []string{"Local LAN / Gateway", "Private Address", "SA • Riyadh", "", "ISP Internal Network"}
+	for i, w := range want {
+		if hops[i].Location != w {
+			t.Errorf("hop %d location = %q, want %q", hops[i].Hop, hops[i].Location, w)
+		}
+	}
+}
+
+func TestTimeoutsAreRecordedAsLostSamples(t *testing.T) {
+	eng, err := NewEngine("8.8.8.8", nil)
+	if err != nil {
+		t.Fatalf("NewEngine failed: %v", err)
+	}
+	eng.mu.Lock()
+	eng.applyHopSample(eng.hops[1], 1, "192.168.1.1", 2.04, false)
+	eng.inFlight[7] = probeRecord{ttl: 1, sentAt: time.Now().Add(-2 * PacketTimeout)}
+	eng.mu.Unlock()
+
+	if !eng.reapTimeouts() {
+		t.Fatal("expected an expired probe")
+	}
+	got := eng.hops[1].samples
+	if len(got) != 2 || got[0] != 2.0 || got[1] != LostSample {
+		t.Errorf("samples = %v, want [2 %v]", got, LostSample)
 	}
 }
 

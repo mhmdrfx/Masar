@@ -1,0 +1,206 @@
+import { LOST, MIN_SAMPLES } from "./constants.js";
+
+// Status levels, drawn as a shape plus a colour (see ui/StatusShape.jsx).
+export const NONE = 0;
+export const GOOD = 1;
+export const WARN = 2;
+export const BAD = 3;
+
+const ms = (v) => `${v.toFixed(v >= 100 ? 0 : 1)} ms`;
+
+export const isSilent = (h) => !h.received;
+
+export const destinationOf = (hops) =>
+  hops.find((h) => h.reachedDest) || hops[hops.length - 1] || null;
+
+export const samplesOf = (hops) => hops.reduce((n, h) => Math.max(n, h.sent || 0), 0);
+
+const lostCount = (h) => Math.max(0, (h.sent || 0) - (h.received || 0));
+
+// Same rule as hasSignificantLoss in internal/mtr.
+const losing = (h) => Boolean(h) && h.lossPercent > 2 && lostCount(h) >= 2;
+
+// Loss at a middle router that does not reach the destination is the router
+// limiting its own replies, not a fault in the path.
+export const isLimited = (h, hops) =>
+  h.received > 0 && !h.reachedDest && losing(h) && !losing(destinationOf(hops));
+
+export function hopLevel(hop, hops, health) {
+  if (isSilent(hop) || samplesOf(hops) < MIN_SAMPLES) return NONE;
+  if (health?.culpritHop === hop.hop) return health.severity === "critical" ? BAD : WARN;
+  if (losing(hop) && !isLimited(hop, hops)) return hop.lossPercent > 5 ? BAD : WARN;
+  return GOOD;
+}
+
+// The hop where latency rises most compared with the previous one that replied.
+export function biggestRise(hops) {
+  let prev = null;
+  let best = { hop: 0, ms: 0 };
+  for (const h of hops) {
+    if (isSilent(h)) continue;
+    const rise = prev ? h.avgMs - prev.avgMs : 0;
+    if (rise > best.ms) best = { hop: h.hop, ms: rise };
+    prev = h;
+  }
+  return best;
+}
+
+export function pathVerdict({ snapshot, running, lang }) {
+  const ar = lang === "ar";
+  const hops = snapshot?.hops || [];
+  const health = snapshot?.health || {};
+  const st = health.status || "";
+
+  if (!hops.length) {
+    return running
+      ? { level: NONE, title: ar ? "جارٍ اكتشاف المسار" : "Finding the path", detail: snapshot?.target || "" }
+      : {
+          level: NONE,
+          title: ar ? "جاهز للفحص" : "Ready to trace",
+          detail: ar ? "اكتب الهدف ثم ابدأ الفحص." : "Type a target, then start the trace.",
+        };
+  }
+
+  const samples = samplesOf(hops);
+  if (samples < MIN_SAMPLES || health.severity === "idle") {
+    const left = Math.max(1, MIN_SAMPLES - samples);
+    return running
+      ? {
+          level: NONE,
+          title: ar ? "جارٍ جمع البيانات" : "Collecting samples",
+          detail: ar ? `العينات المتبقية قبل الحكم: ${left}` : `Samples left before a verdict: ${left}`,
+        }
+      : {
+          level: NONE,
+          title: ar ? "العينات غير كافية للحكم" : "Not enough samples for a verdict",
+          detail: ar
+            ? `توقف الفحص عند ${samples} من ${MIN_SAMPLES} عينة. ابدأ من جديد.`
+            : `The trace stopped at ${samples} of ${MIN_SAMPLES} samples. Start it again.`,
+        };
+  }
+
+  const dest = destinationOf(hops);
+  const culprit = hops.find((h) => h.hop === health.culpritHop);
+  const lostLine = ar
+    ? `الحزم المفقودة: ${lostCount(dest)} من ${dest.sent}.`
+    : `Packets lost: ${lostCount(dest)} of ${dest.sent}.`;
+  const at = culprit
+    ? ar
+      ? `القفزة ${culprit.hop}: فقد ${culprit.lossPercent.toFixed(1)}%، ومتوسط ${ms(culprit.avgMs)}.`
+      : `Hop ${culprit.hop}: ${culprit.lossPercent.toFixed(1)}% loss, ${ms(culprit.avgMs)} average.`
+    : "";
+  const level = health.severity === "critical" ? BAD : health.severity === "warning" ? WARN : GOOD;
+
+  if (isSilent(dest)) {
+    return {
+      level: BAD,
+      title: ar ? "الوجهة لا ترد" : "The destination does not reply",
+      detail: ar
+        ? "قد يكون الخادم متوقفًا أو يحجب هذا البروتوكول. جرّب TCP."
+        : "The server may be down or may block this protocol. Try TCP.",
+    };
+  }
+  if (st.includes("Local Network")) {
+    return {
+      level,
+      title: ar ? "الخلل في شبكتك المحلية أو الراوتر" : "The problem is in your local network or router",
+      detail: `${at} ${ar ? "افحص الواي فاي أو الكابل." : "Check the Wi-Fi signal or the cable."}`,
+    };
+  }
+  if (st.includes("ISP / Backbone")) {
+    return {
+      level,
+      title: ar ? "الخلل عند مزود الخدمة" : "The problem is at your provider",
+      detail: `${at} ${ar ? "شبكتك المحلية سليمة." : "Your local network is fine."}`,
+    };
+  }
+  if (st.includes("Downstream Transit")) {
+    return {
+      level,
+      title: ar ? "الخلل بعد المزود أو عند الوجهة" : "The problem is past your provider or at the destination",
+      detail: `${at} ${lostLine}`,
+    };
+  }
+  if (st.includes("High Latency or Jitter")) {
+    return {
+      level,
+      title: ar ? "الاتصال يعمل، لكن الاستجابة ضعيفة" : "Connected, but slow to respond",
+      detail: ar
+        ? `متوسط ${ms(dest.avgMs)}، وتذبذب ${ms(dest.jitterMs)}. ${lostLine}`
+        : `${ms(dest.avgMs)} average, ${ms(dest.jitterMs)} jitter. ${lostLine}`,
+    };
+  }
+
+  const rise = biggestRise(hops);
+  const riseLine =
+    rise.ms > 15
+      ? ar
+        ? `أكبر زيادة في الاستجابة ${rise.ms.toFixed(0)} ms عند القفزة ${rise.hop}. `
+        : `Latency rises most at hop ${rise.hop}, by ${rise.ms.toFixed(0)} ms. `
+      : "";
+  return { level, title: ar ? "الاتصال سليم" : "Connection is healthy", detail: riseLine + lostLine };
+}
+
+// Joins names that may mix Latin and Arabic without reordering them.
+export const joinNames = (parts, sep) =>
+  parts.filter(Boolean).map((p) => `\u2068${p}\u2069`).join(sep);
+
+// Readable network and place for one hop, from the ASN and location strings the engine sends.
+export function hopNetwork(hop, lang) {
+  const ar = lang === "ar";
+  const asn = hop.asn || "";
+  const loc = hop.location || "";
+  const dest = hop.reachedDest ? (ar ? "الوجهة" : "destination") : "";
+  if (loc.startsWith("Local LAN")) return [ar ? "الراوتر المحلي" : "Local router", dest];
+  if (loc === "ISP Internal Network") return [ar ? "شبكة المزود" : "Provider network", ar ? "عنوان داخلي" : "private address"];
+  if (loc === "Private Address") return [ar ? "شبكة خاصة" : "Private network", ar ? "عنوان داخلي" : "private address"];
+  if (loc.startsWith("ISP Carrier")) return [ar ? "شبكة المزود" : "Provider network", "CGNAT"];
+  if (loc === "Localhost") return [ar ? "هذا الجهاز" : "This device", ""];
+  const name = asn.replace(/^AS\d+\s*/, "") || asn;
+  const place = loc.startsWith("Global Anycast") ? "Anycast" : loc.split(" • ").pop();
+  return [name || (ar ? "غير معروفة" : "Unknown"), dest || place];
+}
+
+// Chart points for a hop. Lost probes come as LOST from the engine.
+export const chartPoints = (hop) =>
+  (hop?.samples?.length ? hop.samples : hop?.history || []).map((v) =>
+    v === LOST ? { v: null, lost: true } : { v }
+  );
+
+export function speedVerdict(snap, lang) {
+  const ar = lang === "ar";
+  const down = snap.finalDownloadMbps || snap.downloadMbps || 0;
+  const idle = snap.pingMs || 0;
+  const loaded = Math.max(snap.downloadLatencyMs || 0, snap.uploadLatencyMs || 0);
+  const added = idle > 0 && loaded > 0 ? Math.max(0, loaded - idle) : null;
+  const loss = snap.packetLoss || 0;
+
+  const speed =
+    down >= 100
+      ? ar ? "اتصال سريع" : "Fast connection"
+      : down >= 35
+      ? ar ? "اتصال جيد" : "Good connection"
+      : down >= 12
+      ? ar ? "اتصال متوسط السرعة" : "Moderate connection"
+      : ar ? "اتصال بطيء" : "Slow connection";
+
+  let load = "";
+  let note = "";
+  if (added !== null) {
+    const n = added.toFixed(added < 10 ? 1 : 0);
+    if (added < 30) {
+      load = ar ? "، ولا يختنق تحت الضغط" : ", steady under load";
+      note = ar ? `أقصى زيادة ${n} ms، فلا تتأثر المكالمات والألعاب.` : `At most ${n} ms added, so calls and games are unaffected.`;
+    } else if (added < 100) {
+      load = ar ? "، ويتباطأ تحت الضغط" : ", slower under load";
+      note = ar ? `تزيد الاستجابة ${n} ms، وقد تلاحظها في الألعاب.` : `${n} ms added, which games may feel.`;
+    } else {
+      load = ar ? "، ويختنق تحت الضغط" : ", choking under load";
+      note = ar
+        ? `تزيد الاستجابة ${n} ms، فتتقطع المكالمات أثناء التنزيل.`
+        : `${n} ms added, so calls break up while downloading.`;
+    }
+  }
+  const level = loss >= 5 || (added || 0) >= 200 ? BAD : loss >= 2 || (added || 0) >= 100 || down < 12 ? WARN : GOOD;
+  return { level, title: speed + load, note, loaded: added };
+}
