@@ -69,13 +69,13 @@ func evaluateHopForReport(h mtr.HopStat, isAr bool) hopEvaluationInfo {
 			return hopEvaluationInfo{
 				roleLabel:   role,
 				statusLabel: "صامت ICMP — فلترة طبيعية لا تؤثر",
-				statusColor: "#64748b",
+				statusColor: "var(--mute)",
 			}
 		}
 		return hopEvaluationInfo{
 			roleLabel:   role,
 			statusLabel: "ICMP Silent — Filtered / Non-Impactful",
-			statusColor: "#64748b",
+			statusColor: "var(--mute)",
 		}
 	}
 
@@ -84,13 +84,13 @@ func evaluateHopForReport(h mtr.HopStat, isAr bool) hopEvaluationInfo {
 			return hopEvaluationInfo{
 				roleLabel:   role,
 				statusLabel: "فقد حزم مرتفع (أكثر من 5%)",
-				statusColor: "#dc2626",
+				statusColor: "var(--bad)",
 			}
 		}
 		return hopEvaluationInfo{
 			roleLabel:   role,
 			statusLabel: "Critical Packet Loss (>5%)",
-			statusColor: "#dc2626",
+			statusColor: "var(--bad)",
 		}
 	}
 
@@ -99,13 +99,13 @@ func evaluateHopForReport(h mtr.HopStat, isAr bool) hopEvaluationInfo {
 			return hopEvaluationInfo{
 				roleLabel:   role,
 				statusLabel: "تذبذب متوسط يحتاج إلى مراقبة",
-				statusColor: "#d97706",
+				statusColor: "var(--warn)",
 			}
 		}
 		return hopEvaluationInfo{
 			roleLabel:   role,
 			statusLabel: "Moderate Degradation / Jitter",
-			statusColor: "#d97706",
+			statusColor: "var(--warn)",
 		}
 	}
 
@@ -113,13 +113,13 @@ func evaluateHopForReport(h mtr.HopStat, isAr bool) hopEvaluationInfo {
 		return hopEvaluationInfo{
 			roleLabel:   role,
 			statusLabel: "مستقر وسليم تماماً",
-			statusColor: "#059669",
+			statusColor: "var(--good)",
 		}
 	}
 	return hopEvaluationInfo{
 		roleLabel:   role,
 		statusLabel: "Healthy & Stable",
-		statusColor: "#059669",
+		statusColor: "var(--good)",
 	}
 }
 
@@ -314,15 +314,15 @@ func renderInlineSparklineSVG(history []float64, lossPct float64) string {
 		pts[i] = fmt.Sprintf("%.1f,%.1f", x, y)
 	}
 
-	stroke := "#059669"
+	stroke := "var(--good)"
 	if lossPct > 5.0 {
-		stroke = "#dc2626"
+		stroke = "var(--bad)"
 	} else if lossPct > 2.0 {
-		stroke = "#d97706"
+		stroke = "var(--warn)"
 	}
 
 	return fmt.Sprintf(
-		`<svg width="88" height="22" viewBox="0 0 88 22" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="%s" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="%s"/></svg>`,
+		`<svg width="88" height="22" viewBox="0 0 88 22" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" style="stroke:%s" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="%s"/></svg>`,
 		stroke,
 		strings.Join(pts, " "),
 	)
@@ -720,30 +720,26 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 	dir := "ltr"
 	htmlLang := "en"
 	textAlign := "left"
-	borderAccentSide := "border-left"
-	bodyFont := `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`
 	if isAr {
 		dir = "rtl"
 		htmlLang = "ar"
 		textAlign = "right"
-		borderAccentSide = "border-right"
-		bodyFont = `"Segoe UI", Tahoma, Arial, sans-serif`
 	}
 
 	sevLabel, statusTitle, detailText := localizeVerdictForReport(snap, isAr)
 
-	scoreColor := "#0284c7"
-	verdictBg := "#f0f9ff"
+	scoreColor := "var(--accent)"
+	verdictBg := "var(--accent-soft)"
 	switch snap.Health.Severity {
 	case "healthy":
-		scoreColor = "#059669"
-		verdictBg = "#ecfdf5"
+		scoreColor = "var(--good)"
+		verdictBg = "var(--good-soft)"
 	case "warning":
-		scoreColor = "#d97706"
-		verdictBg = "#fffbeb"
+		scoreColor = "var(--warn)"
+		verdictBg = "var(--warn-soft)"
 	case "critical":
-		scoreColor = "#dc2626"
-		verdictBg = "#fef2f2"
+		scoreColor = "var(--bad)"
+		verdictBg = "var(--bad-soft)"
 	}
 
 	var hop1, ispHop, destHop *mtr.HopStat
@@ -794,12 +790,12 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 		ipCell := html.EscapeString(h.IP)
 		if ipCell == "" {
 			if isAr {
-				ipCell = "<span dir='rtl' style='color:#94a3b8;font-style:italic'>* * * (عقدة صامتة ICMP)</span>"
+				ipCell = "<span dir='rtl' style='color:var(--mute);font-style:italic'>* * * (عقدة صامتة ICMP)</span>"
 			} else {
-				ipCell = "<span style='color:#94a3b8;font-style:italic'>* * * (ICMP Silent)</span>"
+				ipCell = "<span style='color:var(--mute);font-style:italic'>* * * (ICMP Silent)</span>"
 			}
 		} else if h.Hostname != "" {
-			ipCell = fmt.Sprintf("<strong>%s</strong><div style='color:#64748b;font-size:10.5px'>%s</div>",
+			ipCell = fmt.Sprintf("<strong>%s</strong><div style='color:var(--mute);font-size:10.5px'>%s</div>",
 				html.EscapeString(h.IP), html.EscapeString(h.Hostname))
 		} else {
 			ipCell = fmt.Sprintf("<strong>%s</strong>", ipCell)
@@ -809,7 +805,7 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 		asn := html.EscapeString(strings.TrimSpace(h.ASN))
 		geoCell := "—"
 		if geo != "" || asn != "" {
-			geoCell = fmt.Sprintf("<div dir='ltr' style='text-align:%s'>%s</div><div dir='ltr' style='color:#64748b;font-size:10px;font-family:monospace;text-align:%s'>%s</div>", textAlign, geo, textAlign, asn)
+			geoCell = fmt.Sprintf("<div dir='ltr' style='text-align:%s'>%s</div><div dir='ltr' style='color:var(--mute);font-size:10px;font-family: var(--mono);text-align:%s'>%s</div>", textAlign, geo, textAlign, asn)
 		}
 
 		lossStr := "—"
@@ -827,13 +823,13 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 			jitStr = fmt.Sprintf("%.1f", h.JitterMs)
 		}
 
-		lossStyle := "color:#059669;font-weight:700"
+		lossStyle := "color:var(--good);font-weight:700"
 		if h.LossPercent > 5.0 {
-			lossStyle = "color:#dc2626;font-weight:800"
+			lossStyle = "color:var(--bad);font-weight:700"
 		} else if h.LossPercent > 2.0 {
-			lossStyle = "color:#d97706;font-weight:700"
+			lossStyle = "color:var(--warn);font-weight:700"
 		} else if h.Received == 0 && h.LossPercent == 0 {
-			lossStyle = "color:#94a3b8"
+			lossStyle = "color:var(--mute)"
 		}
 
 		spark := renderInlineSparklineSVG(h.History, h.LossPercent)
@@ -963,43 +959,43 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 <head>
 <meta charset="UTF-8">
 <title>%s — %s</title>
-<style>
+<style>` + reportThemeCSS + `
   * { box-sizing: border-box; }
-  body { font-family: %s; color: #0f172a; background: #f1f5f9; margin: 0; padding: 28px; line-height: 1.65; letter-spacing: 0; }
-  .sheet { max-width: 1120px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 20px; padding: 30px; box-shadow: 0 12px 32px rgba(15,23,42,0.07); }
-  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 22px; }
+  body { font-family: var(--sans); color: var(--ink); background: var(--page); margin: 0; padding: 28px; line-height: 1.65; letter-spacing: 0; }
+  .sheet { max-width: 1120px; margin: 0 auto; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 30px; }
+  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 22px; }
   .brand { display: flex; align-items: center; gap: 14px; }
-  .score-panel { display: flex; align-items: center; gap: 14px; background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px 18px; border-radius: 14px; }
-  .score-val { font-size: 30px; font-weight: 800; color: %s; font-family: "Cascadia Mono", Consolas, monospace; line-height: 1; }
-  .print-btn { background: #0284c7; color: #ffffff; border: none; padding: 9px 16px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 12px; font-family: inherit; }
-  .print-btn:hover { background: #0369a1; }
-  .verdict-box { background: %s; %s: 5px solid %s; padding: 16px 20px; border-radius: 12px; margin-bottom: 24px; }
-  .sec-title { font-size: 14.5px; font-weight: 800; color: #0369a1; margin: 24px 0 12px 0; letter-spacing: 0; }
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
-  .kpi-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; }
-  .kpi-lbl { font-size: 11.5px; color: #64748b; font-weight: 700; margin-bottom: 4px; }
-  .kpi-val { font-size: 15px; font-weight: 800; color: #0f172a; font-family: "Cascadia Mono", Consolas, monospace; text-align: %s; }
+  .score-panel { display: flex; align-items: center; gap: 14px; background: var(--soft); border: 1px solid var(--line); padding: 12px 18px; border-radius: 8px; }
+  .score-val { font-size: 30px; font-weight: 700; color: %s; font-family: var(--mono); line-height: 1; }
+  .print-btn { background: var(--accent); color: var(--sheet); border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 12px; font-family: inherit; }
+  .print-btn:hover { background: var(--accent-dark); }
+  .verdict-box { background: %s; border: 1px solid %s; padding: 16px 20px; border-radius: 6px; margin-bottom: 24px; }
+  .sec-title { font-size: 14.5px; font-weight: 700; color: var(--accent); margin: 24px 0 12px 0; letter-spacing: 0; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+  .kpi-card { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .kpi-lbl { font-size: 11.5px; color: var(--mute); font-weight: 700; margin-bottom: 4px; }
+  .kpi-val { font-size: 15px; font-weight: 700; color: var(--ink); font-family: var(--mono); text-align: %s; }
   .suit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 22px; }
-  .suit-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 13px 15px; }
-  .suit-card strong { display: block; font-size: 12.5px; color: #0284c7; margin-bottom: 4px; }
-  .suit-card span { font-size: 12.5px; color: #1e293b; font-weight: 600; }
-  .table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 12px; }
+  .suit-card { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 13px 15px; }
+  .suit-card strong { display: block; font-size: 12.5px; color: var(--accent); margin-bottom: 4px; }
+  .suit-card span { font-size: 12.5px; color: var(--ink); font-weight: 600; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
   table { width: 100%%; border-collapse: collapse; font-size: 11.5px; }
-  th { background: #0f172a; color: #f8fafc; text-align: %s; padding: 10px 9px; font-weight: 700; white-space: nowrap; }
-  td { padding: 8px 9px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
-  tr:nth-child(even) td { background: #f8fafc; }
-  .role-pill { display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  th { background: var(--head); color: var(--ink); text-align: %s; padding: 10px 9px; font-weight: 700; white-space: nowrap; }
+  td { padding: 8px 9px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:nth-child(even) td { background: var(--soft); }
+  .role-pill { display: inline-block; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line); padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
   .glossary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; }
-  .g-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; }
+  .g-card { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
   .g-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
-  .g-title { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800; color: #0f172a; }
-  .g-num { display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 800; font-family: "Cascadia Mono", Consolas, monospace; }
-  .g-code { background: #ffffff; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; font-family: "Cascadia Mono", Consolas, monospace; white-space: nowrap; }
-  .g-card p { margin: 0; font-size: 12px; color: #334155; line-height: 1.72; }
-  .footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; font-size: 11.5px; color: #64748b; font-weight: 600; }
+  .g-title { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .g-num { display: inline-block; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 700; font-family: var(--mono); }
+  .g-code { background: var(--sheet); color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; font-family: var(--mono); white-space: nowrap; }
+  .g-card p { margin: 0; font-size: 12px; color: var(--body); line-height: 1.72; }
+  .footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; font-size: 11.5px; color: var(--mute); font-weight: 600; }
   @media print {
     .no-print { display: none !important; }
-    body { background: #ffffff; padding: 0; }
+    body { background: var(--sheet); padding: 0; }
     .sheet { border: none; box-shadow: none; padding: 10px; max-width: 100%%; }
     .g-card, .kpi-card, .suit-card, tr { break-inside: avoid; }
   }
@@ -1009,24 +1005,16 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 <div class="sheet">
   <div class="header">
     <div class="brand">
-      <svg width="48" height="48" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="mg" x1="0%%" y1="0%%" x2="100%%" y2="100%%">
-            <stop offset="0%%" stop-color="#06b6d4"/><stop offset="50%%" stop-color="#3b82f6"/><stop offset="100%%" stop-color="#10b981"/>
-          </linearGradient>
-        </defs>
-        <rect x="1.5" y="1.5" width="97" height="97" rx="24.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-        <path d="M18 72C18 42 25 24 35 24C45 24 47 52 50 52C53 52 55 24 65 24C75 24 82 42 82 72C74 72 69 58 65 40C61 52 57 69 50 69C43 69 39 52 35 40C31 58 26 72 18 72Z" fill="url(#mg)"/>
-      </svg>
+      ` + reportLogoSVG + `
       <div>
-        <h1 style="margin:0;font-size:19px;color:#0f172a;">%s</h1>
-        <div style="font-size:12px;color:#64748b;margin-top:3px;">%s</div>
+        <h1 style="margin:0;font-size:19px;color:var(--ink);">%s</h1>
+        <div style="font-size:12px;color:var(--mute);margin-top:3px;">%s</div>
       </div>
     </div>
 
     <div class="score-panel">
       <div>
-        <div style="font-size:11px;color:#64748b;font-weight:700;">%s</div>
+        <div style="font-size:11px;color:var(--mute);font-weight:700;">%s</div>
         <div class="score-val" dir="ltr">%s</div>
         <div style="font-size:11px;font-weight:700;color:%s;margin-top:2px;">%s</div>
       </div>
@@ -1035,8 +1023,8 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
   </div>
 
   <div class="verdict-box">
-    <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:4px;">%s</div>
-    <div style="font-size:13px;color:#334155;">%s</div>
+    <div style="font-weight:700;font-size:15px;color:var(--ink);margin-bottom:4px;">%s</div>
+    <div style="font-size:13px;color:var(--body);">%s</div>
   </div>
 
   <div class="sec-title">%s</div>
@@ -1051,9 +1039,9 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 
   <div class="sec-title">%s</div>
   <div class="suit-grid">
-    <div class="suit-card"><strong>● %s</strong><span>%s</span></div>
-    <div class="suit-card"><strong>● %s</strong><span>%s</span></div>
-    <div class="suit-card"><strong>● %s</strong><span>%s</span></div>
+    <div class="suit-card"><strong>%s</strong><span>%s</span></div>
+    <div class="suit-card"><strong>%s</strong><span>%s</span></div>
+    <div class="suit-card"><strong>%s</strong><span>%s</span></div>
   </div>
 
   <div class="sec-title">%s</div>
@@ -1080,9 +1068,8 @@ func BuildDetailedHTMLReport(snap mtr.TraceSnapshot, lang string) string {
 </html>`,
 		htmlLang, dir,
 		html.EscapeString(docTitle), html.EscapeString(snap.Target),
-		bodyFont,
 		scoreColor,
-		verdictBg, borderAccentSide, scoreColor,
+		verdictBg, scoreColor,
 		textAlign,
 		textAlign,
 		html.EscapeString(docTitle),

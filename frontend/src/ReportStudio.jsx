@@ -1,3 +1,4 @@
+import { REPORT_THEME_CSS } from "./lib/reportTheme.js";
 import React from "react";
 
 function formatArabicCount(n, singular, dual, pluralFew, pluralMany) {
@@ -221,16 +222,16 @@ export function buildBrowserHTMLReport(snap, lang = "ar", localizedHealth = null
 <head>
 <meta charset="UTF-8" />
 <title>Masar Report — ${escapeHtml(snap?.target || "Diagnostic")}</title>
-<style>
-  body { font-family: "IBM Plex Sans Arabic", "Inter", system-ui, sans-serif; margin: 28px; color: #0f172a; background: #f8fafc; }
-  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+<style>${REPORT_THEME_CSS}
+  body { font-family: var(--sans); margin: 28px; color: var(--ink); background: var(--page); }
+  .card { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-bottom: 18px; }
   h1 { margin: 0 0 8px; font-size: 20px; }
-  .meta { font-size: 13px; color: #475569; }
-  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 12px; }
-  th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 10px; text-align: start; }
-  th { background: #f1f5f9; font-weight: 700; }
-  .mono { font-family: "JetBrains Mono", Consolas, monospace; }
-  @media print { body { background: #fff; margin: 12px; } }
+  .meta { font-size: 13px; color: var(--mute); }
+  table { width: 100%; border-collapse: collapse; background: var(--sheet); font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: start; }
+  th { background: var(--head); font-weight: 700; }
+  .mono { font-family: var(--mono); }
+  @media print { body { background: var(--sheet); margin: 12px; } }
 </style>
 </head>
 <body>

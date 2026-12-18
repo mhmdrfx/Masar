@@ -1,3 +1,5 @@
+import { REPORT_LOGO_SVG, REPORT_THEME_CSS } from "./reportTheme.js";
+
 function escapeHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -27,20 +29,20 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
   const serverLabel = escapeHtml(snap?.serverName || "Cloudflare Anycast CDN");
   const ispLabel = escapeHtml(snap?.clientIsp || (isAr ? "شبكة المزود المحلي" : "Detected ISP Network"));
   let grade = "C";
-  let gradeColor = "#e11d48";
-  let gradeBg = "#ffe4e6";
+  let gradeColor = "var(--bad)";
+  let gradeBg = "var(--bad-soft)";
   if (down >= 100 && up >= 25 && ping > 0 && ping <= 40 && loss < 1) {
     grade = "A+";
-    gradeColor = "#059669";
-    gradeBg = "#d1fae5";
+    gradeColor = "var(--good)";
+    gradeBg = "var(--good-soft)";
   } else if (down >= 35 && up >= 8 && ping > 0 && ping <= 85 && loss < 2) {
     grade = "A";
-    gradeColor = "#0284c7";
-    gradeBg = "#e0f2fe";
+    gradeColor = "var(--good)";
+    gradeBg = "var(--good-soft)";
   } else if (down >= 12 && loss < 5) {
     grade = "B";
-    gradeColor = "#f59e0b";
-    gradeBg = "#fef3c7";
+    gradeColor = "var(--warn)";
+    gradeBg = "var(--warn-soft)";
   }
   const gradeText = escapeHtml(
     isAr
@@ -73,16 +75,16 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
   let edgeRows = "";
   for (const ep of edges) {
     const isOnline = String(ep.status || "").toLowerCase() === "online";
-    const statusBg = isOnline ? "#dcfce7" : "#fee2e2";
-    const statusFg = isOnline ? "#15803d" : "#b91c1c";
+    const statusBg = isOnline ? "var(--good-soft)" : "var(--bad-soft)";
+    const statusFg = isOnline ? "var(--good)" : "var(--bad)";
     const statusLabel = escapeHtml(String(ep.status || "offline").toUpperCase());
     edgeRows += `
       <tr>
         <td style="font-weight:700">${escapeHtml(ep.provider || "Edge")}</td>
-        <td dir="ltr" style="font-family:monospace;color:#64748b">${escapeHtml(ep.endpoint || "—")}</td>
-        <td dir="ltr" style="font-weight:700;color:#0284c7">${ep.avgMs ? ep.avgMs.toFixed(1) + " ms" : "—"}</td>
-        <td dir="ltr" style="color:#7c3aed">${ep.bestMs ? ep.bestMs.toFixed(1) + " ms" : "—"}</td>
-        <td><span style="display:inline-block;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:700;background:${statusBg};color:${statusFg}">${statusLabel}</span></td>
+        <td dir="ltr" style="font-family: var(--mono);color:var(--mute)">${escapeHtml(ep.endpoint || "—")}</td>
+        <td dir="ltr" style="font-weight:700">${ep.avgMs ? ep.avgMs.toFixed(1) + " ms" : "—"}</td>
+        <td dir="ltr">${ep.bestMs ? ep.bestMs.toFixed(1) + " ms" : "—"}</td>
+        <td><span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;background:${statusBg};color:${statusFg}">${statusLabel}</span></td>
       </tr>
     `;
   }
@@ -92,40 +94,40 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
 <head>
 <meta charset="utf-8">
 <title>${docTitle}</title>
-<style>
+<style>${REPORT_THEME_CSS}
   @page { size: A4 portrait; margin: 12mm 14mm 14mm 14mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: ${isAr ? '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif' : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'};
-    background: #f8fafc;
-    color: #0f172a;
+    font-family: var(--sans);
+    background: var(--soft);
+    color: var(--ink);
     line-height: 1.5;
     padding: 24px;
     text-align: ${isAr ? "right" : "left"};
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .report-container { max-width: 860px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; box-shadow: 0 4px 20px -2px rgba(0,0,0,0.05); }
-  .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #0284c7; padding-bottom: 20px; margin-bottom: 24px; }
+  .report-container { max-width: 860px; margin: 0 auto; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 32px; }
+  .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 24px; }
   .brand { display: flex; align-items: center; gap: 14px; }
-  .brand-title { font-size: 20px; font-weight: 800; color: #0f172a; }
-  .brand-sub { font-size: 11px; color: #64748b; font-weight: 600; }
-  .print-btn { background: #0284c7; color: white; border: none; border-radius: 8px; padding: 8px 18px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .brand-title { font-size: 20px; font-weight: 700; color: var(--ink); }
+  .brand-sub { font-size: 11px; color: var(--mute); font-weight: 600; }
+  .print-btn { background: var(--accent); color: #ffffff; border: none; border-radius: 8px; padding: 8px 18px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
   .hero-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
-  .hero-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; text-align: center; }
-  .hero-title { font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
-  .hero-val { font-size: 34px; font-weight: 900; font-family: monospace; line-height: 1.1; }
-  .hero-unit { font-size: 12px; font-weight: 600; color: #64748b; margin-top: 4px; }
-  .verdict-box { background: ${gradeBg}; border: 1px solid ${gradeColor}; border-radius: 12px; padding: 16px 20px; display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
-  .verdict-badge { width: 56px; height: 56px; border-radius: 12px; background: ${gradeColor}; color: white; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; flex-shrink: 0; }
-  .sec-heading { font-size: 14px; font-weight: 800; color: #1e293b; margin: 24px 0 12px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+  .hero-card { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 18px; text-align: center; }
+  .hero-title { color: var(--mute); font-size: 11px; font-weight: 700; margin-bottom: 6px; }
+  .hero-val { font-size: 34px; font-weight: 700; font-family: var(--mono); line-height: 1.1; }
+  .hero-unit { font-size: 12px; font-weight: 600; color: var(--mute); margin-top: 4px; }
+  .verdict-box { background: ${gradeBg}; border: 1px solid ${gradeColor}; border-radius: 6px; padding: 16px 20px; display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
+  .verdict-badge { width: 56px; height: 56px; border-radius: 6px; background: ${gradeColor}; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; flex-shrink: 0; }
+  .sec-heading { font-size: 14px; font-weight: 700; color: var(--ink); margin: 24px 0 12px 0; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
   .kpi-table, .edge-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px; }
-  .edge-table th, .kpi-table th { background: #f1f5f9; padding: 8px 12px; font-weight: 700; border: 1px solid #e2e8f0; text-align: ${isAr ? "right" : "left"}; }
-  .edge-table td, .kpi-table td { padding: 9px 12px; border: 1px solid #e2e8f0; }
-  .method-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 16px; margin-bottom: 24px; font-size: 12px; color: #166534; line-height: 1.6; }
-  .footer { margin-top: 32px; border-top: 1px solid #e2e8f0; padding-top: 16px; font-size: 11px; color: #94a3b8; text-align: center; }
+  .edge-table th, .kpi-table th { background: var(--head); padding: 8px 12px; font-weight: 700; border: 1px solid var(--line); text-align: ${isAr ? "right" : "left"}; }
+  .edge-table td, .kpi-table td { padding: 9px 12px; border: 1px solid var(--line); }
+  .method-box { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 16px; margin-bottom: 24px; font-size: 12px; color: var(--body); line-height: 1.6; }
+  .footer { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 16px; font-size: 11px; color: var(--mute); text-align: center; }
   @media print {
-    body { padding: 0; background: white; }
+    body { padding: 0; background: var(--sheet); }
     .report-container { border: none; box-shadow: none; padding: 0; }
     .print-btn { display: none !important; }
   }
@@ -135,20 +137,7 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
 <div class="report-container">
   <div class="header">
     <div class="brand">
-      <svg width="48" height="48" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" style="border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,0.06);flex-shrink:0">
-        <defs>
-          <linearGradient id="msg_browser" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#06b6d4"/>
-            <stop offset="50%" stop-color="#3b82f6"/>
-            <stop offset="100%" stop-color="#10b981"/>
-          </linearGradient>
-          <filter id="msg_browser_shadow" x="-10%" y="-10%" width="120%" height="130%" filterUnits="userSpaceOnUse">
-            <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#0284c7" flood-opacity="0.28"/>
-          </filter>
-        </defs>
-        <rect x="1.5" y="1.5" width="97" height="97" rx="24.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
-        <path d="M18 72C18 42 25 24 35 24C45 24 47 52 50 52C53 52 55 24 65 24C75 24 82 42 82 72C74 72 69 58 65 40C61 52 57 69 50 69C43 69 39 52 35 40C31 58 26 72 18 72Z" fill="url(#msg_browser)" filter="url(#msg_browser_shadow)"/>
-      </svg>
+      ${REPORT_LOGO_SVG}
       <div>
         <div class="brand-title">${isAr ? "مسار" : "MASAR"}</div>
         <div class="brand-sub">${isAr ? "تقرير فحص سرعة الاتصال المعتمد" : "Certified Speed Benchmark Report"} • v${safeVersion}</div>
@@ -158,28 +147,28 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
   </div>
 
   <div class="verdict-box">
-    <div class="verdict-badge">${grade}</div>
+    <div class="verdict-badge" dir="ltr">${grade}</div>
     <div>
-      <div style="font-size:15px;font-weight:800;color:#0f172a">${isAr ? "مستوى جودة وسعة الاتصال" : "Connection Quality Grade"} (${grade})</div>
-      <div style="font-size:12px;color:#334155;margin-top:2px">${gradeText}</div>
+      <div style="font-size:15px;font-weight:700;color:var(--ink)">${isAr ? "مستوى جودة وسعة الاتصال" : "Connection Quality Grade"} (<bdi dir="ltr">${grade}</bdi>)</div>
+      <div style="font-size:12px;color:var(--body);margin-top:2px">${gradeText}</div>
     </div>
   </div>
 
   <div class="sec-heading">${isAr ? "أولاً: السرعات المستدامة المعتمدة" : "1. Certified Sustained Throughput"}</div>
   <div class="hero-grid">
-    <div class="hero-card" style="border-top: 4px solid #0284c7">
-      <div class="hero-title" style="color:#0284c7">${isAr ? "التحميل المستدام" : "Sustained Download"}</div>
-      <div class="hero-val" style="color:#0284c7">${down.toFixed(1)}</div>
+    <div class="hero-card">
+      <div class="hero-title">${isAr ? "التحميل المستدام" : "Sustained Download"}</div>
+      <div class="hero-val">${down.toFixed(1)}</div>
       <div class="hero-unit">Mbps • ↓ ${downPing.toFixed(1)} ms</div>
     </div>
-    <div class="hero-card" style="border-top: 4px solid #10b981">
-      <div class="hero-title" style="color:#10b981">${isAr ? "الرفع المستدام" : "Sustained Upload"}</div>
-      <div class="hero-val" style="color:#10b981">${up.toFixed(1)}</div>
+    <div class="hero-card">
+      <div class="hero-title">${isAr ? "الرفع المستدام" : "Sustained Upload"}</div>
+      <div class="hero-val">${up.toFixed(1)}</div>
       <div class="hero-unit">Mbps • ↑ ${upPing.toFixed(1)} ms</div>
     </div>
-    <div class="hero-card" style="border-top: 4px solid #f59e0b">
-      <div class="hero-title" style="color:#f59e0b">${isAr ? "الاستجابة (Idle)" : "Idle Ping"}</div>
-      <div class="hero-val" style="color:#f59e0b">${ping.toFixed(1)}</div>
+    <div class="hero-card">
+      <div class="hero-title">${isAr ? "الاستجابة (Idle)" : "Idle Ping"}</div>
+      <div class="hero-val">${ping.toFixed(1)}</div>
       <div class="hero-unit">ms • Jitter ${jitter.toFixed(1)} ms</div>
     </div>
   </div>
@@ -188,21 +177,21 @@ export function buildBrowserSpeedReport(snap, lang = "ar", customVersion = "1.0.
   <table class="kpi-table">
     <tr>
       <th>${isAr ? "الاستجابة أثناء التحميل (Download Ping)" : "Download Latency"}</th>
-      <td dir="ltr" style="font-weight:700;color:#0284c7">${downPing.toFixed(1)} ms</td>
+      <td dir="ltr" style="font-weight:700">${downPing.toFixed(1)} ms</td>
       <th>${isAr ? "الاستجابة أثناء الرفع (Upload Ping)" : "Upload Latency"}</th>
-      <td dir="ltr" style="font-weight:700;color:#10b981">${upPing.toFixed(1)} ms</td>
+      <td dir="ltr" style="font-weight:700">${upPing.toFixed(1)} ms</td>
     </tr>
     <tr>
       <th>${isAr ? "تذبذب الاستجابة / الفقد" : "Jitter / Loss"}</th>
-      <td dir="ltr" style="font-weight:700;color:#7c3aed">${jitter.toFixed(1)} ms (Loss ${loss.toFixed(1)}%)</td>
+      <td dir="ltr" style="font-weight:700">${jitter.toFixed(1)} ms (Loss ${loss.toFixed(1)}%)</td>
       <th>${isAr ? "حجم البيانات المستخدمة" : "Data Transferred"}</th>
       <td dir="ltr" style="font-weight:700">${totalMB.toFixed(1)} MB</td>
     </tr>
     <tr>
       <th>${isAr ? "ذروة التحميل (أعلى سرعة)" : "Peak Download"}</th>
-      <td dir="ltr" style="font-weight:700;color:#0284c7">${(snap?.peakDownloadMbps || down).toFixed(1)} Mbps</td>
+      <td dir="ltr" style="font-weight:700">${(snap?.peakDownloadMbps || down).toFixed(1)} Mbps</td>
       <th>${isAr ? "ذروة الرفع (أعلى سرعة)" : "Peak Upload"}</th>
-      <td dir="ltr" style="font-weight:700;color:#10b981">${(snap?.peakUploadMbps || up).toFixed(1)} Mbps</td>
+      <td dir="ltr" style="font-weight:700">${(snap?.peakUploadMbps || up).toFixed(1)} Mbps</td>
     </tr>
     <tr>
       <th>${isAr ? "نمط الاتصال" : "Connection Mode"}</th>

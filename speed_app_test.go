@@ -74,14 +74,14 @@ func TestBuildSpeedHTMLReportEscapesUntrustedFields(t *testing.T) {
 	if !strings.Contains(htmlOut, "&lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt;") {
 		t.Fatalf("expected HTML-escaped payload in generated report")
 	}
-	if !strings.Contains(htmlOut, "#fee2e2") {
+	if !strings.Contains(htmlOut, "background:var(--bad-soft)") {
 		t.Fatalf("expected non-online edge status pill to render error/timeout styling")
 	}
 	if strings.Contains(htmlOut, "20.8 ms") || strings.Contains(htmlOut, "22.5 ms") {
 		t.Fatalf("unexpected fabricated loaded latency offset in report")
 	}
-	if !strings.Contains(htmlOut, `fill="#ffffff" stroke="#e2e8f0"`) {
-		t.Fatalf("expected original bright white Masar badge logo in speed HTML report")
+	if !strings.Contains(htmlOut, reportLogoSVG) {
+		t.Fatalf("expected the Masar logo in speed HTML report")
 	}
 }
 

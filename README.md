@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/masar-demo.gif" alt="Masar v1.0.0 Startup Splash & Visual MTR Preview" width="100%" />
+  <img src="docs/screenshots/masar-hero.png" alt="Masar route trace in Arabic with the paper theme" width="100%" />
 </p>
 
 <h3>
@@ -57,34 +57,34 @@ Whether you are troubleshooting ISP routing bottlenecks, isolating real packet l
 | :--- | :--- |
 | **Visual MTR & Route Tracer** | Concurrent low-level ICMPv4 Echo dispatcher (`TTL 1–30`) with per-hop `Loss%`, `Best`, `Avg`, `Worst`, `Last`, and `Jitter` metrics, automatic silent-router / rate-limit filtering, and shared TTL caches for PTR reverse DNS & Geo-IP/ASN lookups. |
 | **Ookla-Calibrated Speed Benchmark** | Calibrated bandwidth & latency engine supporting **Adaptive Multi-Connection** (4–12 HTTP/1.1 TCP download streams, 3–8 upload streams) and **Single-Connection** (`1 Stream`) modes, pure **1-RTT TCP Handshake (`SYN → SYN-ACK`) Idle Ping & IQR Outlier-Filtered Jitter**, warmup exclusion, **20-Slice Trimmed Mean** scoring, separate **Download & Upload Loaded Latency (Bufferbloat)**, and global Anycast CDN edge matrix (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`). |
-| **Bottleneck & Anomaly Engine** | Automated root-cause heuristics that distinguish harmless control-plane ICMP throttling on intermediate hops from genuine downstream packet loss or ISP peering congestion. |
+| **Bottleneck & Anomaly Engine** | Waits for at least 20 samples before giving a verdict, ignores a single lost packet, and separates harmless ICMP throttling on intermediate hops from genuine downstream packet loss or ISP congestion. |
 | **DNS Inspector & Port Scanner** | Concurrent benchmarking across public and local gateway DNS resolvers (`A`, `AAAA`, `MX`, `TXT`, `NS`, `CNAME`, `PTR`) alongside a 20-worker concurrent TCP handshake port scanner with service detection. |
 | **Official PDF & Report Studio** | Native Windows save-dialog export generating official **Printable HTML / PDF** speed & route reports (featuring the Masar vector logo, telemetry charts, and Peak/Score breakdowns), plus **CSV** (injection-hardened), **JSON**, and **Plain-Text** formats. |
-| **Refined Dual-Theme & Bilingual UI** | Instant **English (LTR)** / **Arabic (RTL)** switching, zero-distraction **Carbon Slate Dark Mode** & anti-glare **Soft Daylight Mode**, executive startup splash with optional harmonic chime, 60 FPS GPU motion choreography, custom vector iconography, and a vertical bottom-right Corner Dock (Zoom `80%–150%`, Language, Settings). |
+| **Themes & Bilingual UI** | Instant **English (LTR)** / **Arabic (RTL)** switching, three themes (**Charcoal**, **Paper** and **High contrast**) plus **Match system**, status shown by shape as well as colour, interface size from `85%` to `150%`, a sidebar with names or icons only, and an optional startup sound. |
 
 ---
 
 ## 📸 Interface Preview
 
-### 1. Visual MTR & Route Architecture (Dark Mode)
-> Real-time ICMPv4 route tracing with per-hop latency telemetry, 4-stage packet topology (`Device → Local Gateway → ISP Backbone → Destination`), jitter trends, and Geo-IP / ASN attribution.
+### 1. Route Trace
+> The verdict first, then every hop with its network, loss, average, jitter and latency range on one shared scale. Select a hop to see its details and its recent samples.
 
 <p align="center">
-  <img src="docs/screenshots/masar-mtr-en.png" alt="Masar Visual MTR Dark Mode" width="100%" />
+  <img src="docs/screenshots/masar-mtr-en.png" alt="Masar route trace, charcoal theme" width="100%" />
 </p>
 
-### 2. Speedtest-Style Live Circular Dial Gauge
-> Spacious 280px live dial gauge saturating Gigabit+ lines with 12 concurrent Download streams and 8 concurrent Upload streams via `speed.cloudflare.com` Anycast edges.
+### 2. Speed Test in Progress
+> Download and upload on one shared scale, with latency under load and nearby networks filling in as the test runs.
 
 <p align="center">
-  <img src="docs/screenshots/masar-speed-dial-en.png" alt="Masar Speed Benchmark Live Dial Gauge" width="100%" />
+  <img src="docs/screenshots/masar-speed-live-en.png" alt="Masar speed test in progress" width="100%" />
 </p>
 
-### 3. Certified Speed Scorecard & Bufferbloat Telemetry
-> Final sustained Speedtest-standard scorecards (with **Peak (Max Speed)** clarity, **Idle vs. Loaded Ping**, **Grade A+**, 1-click **PDF Report** export, and live Anycast edge response comparison).
+### 3. Speed Test Result
+> A plain-language verdict, peak speeds, idle versus loaded latency, and a one-click **PDF report**.
 
 <p align="center">
-  <img src="docs/screenshots/masar-speed-score-en.png" alt="Masar Speed Benchmark Complete Scorecard" width="100%" />
+  <img src="docs/screenshots/masar-speed-score-en.png" alt="Masar speed test result" width="100%" />
 </p>
 
 ---
@@ -150,17 +150,21 @@ masar/
 ├── main.go                             # Native window configuration & asset embedding
 ├── report_export.go                    # Native save-dialog & HTML/CSV/TXT Visual MTR report engine
 ├── report_speed.go                     # Official Speed Benchmark PDF/HTML report generator with vector emblem
+├── report_theme.go                     # Colours and logo shared by the exported HTML reports
 ├── updater.go / updater_windows.go     # Clean in-app SHA-256 verified auto-updater
 ├── internal/
 │   ├── mtr/                            # Concurrent ICMPv4 tracer, silent-router filter, Geo/ASN cache
 │   └── nettools/                       # 12x/8x Speedtest benchmark, DNS inspector & TCP port scanner
 ├── frontend/
 │   └── src/
-│       ├── App.jsx                     # Bilingual workbench UI (MTR, DNS, Ports, Speed Dial & Scorecard)
-│       ├── ReportStudio.jsx            # Interactive report preview & export modal
-│       ├── UpdateManager.jsx           # In-app GitHub release checker & SHA-256 installer
-│       └── motion/                     # 60 FPS GPU motion choreography & tokens
-├── docs/screenshots/                   # Retina PNG interface captures (Dark Mode)
+│       ├── App.jsx                     # Window frame, navigation and shared state
+│       ├── screens/                    # Route, Speed, DNS, Ports and Settings screens
+│       ├── ui/                         # Title bar, sidebar, chart, menu and status shapes
+│       ├── hooks/                      # Trace, speed test, tools, exports and saved settings
+│       ├── lib/                        # Themes, strings, verdicts and browser preview data
+│       ├── ReportStudio*.jsx           # Report window and in-browser report builders
+│       └── UpdateManager.jsx           # In-app GitHub release checker & SHA-256 installer
+├── docs/screenshots/                   # Interface captures (node scripts/capture.cjs)
 └── build/windows/installer/project.nsi # Custom NSIS installer script (Masar-Setup.exe)
 ```
 
@@ -218,34 +222,34 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details
 | **فحص السرعة المعاير (<bdi>Ookla-Calibrated Speedtest</bdi>)** | فحص تكيّفي بمعايير <bdi>Ookla Speedtest</bdi> يدعم **نمط القنوات المتعددة (<bdi>Multi-Connection</bdi> من 4 إلى 12 قناة <bdi>TCP HTTP/1.1</bdi> للتحميل و3 إلى 8 للرفع)** ونمط **القناة الواحدة (<bdi>Single-Connection</bdi>)** عبر حواف <bdi>Cloudflare Anycast</bdi>. |
 | **دقة استجابة الخمول والتذبذب والـ <bdi>Bufferbloat</bdi>** | قياس نقي لزمن الاستجابة والتذبذب عبر مصافحة <bdi>1-RTT TCP SYN → SYN-ACK</bdi> مباشرة مع فلترة إحصائية رباعية (<bdi>IQR Outlier Rejection</bdi>) لعزل القفزات العابرة، وحساب **متوسط 20 شريحة مشذّب** بعد استبعاد الإحماء، مع قياس منفصل للاستجابة أثناء التحميل والرفع (<bdi>Download / Upload Ping</bdi>). |
 | **تتبع المسار البصري (<bdi>Visual MTR</bdi>)** | إرسال حزم <bdi>ICMPv4 Echo</bdi> منخفضة المستوى لكل قفزة (<bdi>TTL 1–30</bdi>) مع حساب أفضل ومتوسط وأسوأ وآخر استجابة، والتذبذب (<bdi>Jitter</bdi>)، ونسبة الفقد، والموقع الجغرافي واسم مزود الخدمة (<bdi>Geo-IP / ASN</bdi>). |
-| **محرك تصفية الراوترات الصامتة** | خوارزمية تحليل تلقائية تميّز بذكاء بين التجاهل الطبيعي لردود <bdi>ICMP</bdi> في قفزات العبور وبين فقدان الحزم أو الاختناق الحقيقي الذي يؤثر على اتصالك. |
+| **محرك الحكم على الاتصال** | لا يعطي حكماً قبل <bdi>20</bdi> عينة على الأقل، ولا يعدّ حزمة ضائعة واحدة مشكلة، ويميّز بين التجاهل الطبيعي لردود <bdi>ICMP</bdi> في قفزات العبور وبين الفقد أو الاختناق الحقيقي الذي يؤثر على اتصالك. |
 | **مقارنة <bdi>DNS</bdi> وفاحص المنافذ (<bdi>TCP Ports</bdi>)** | استعلام متوازٍ لسجلات النطاقات (<bdi>A, AAAA, CNAME, MX, NS, TXT, PTR</bdi>) مع قياس زمن الاستجابة، وفاحص منافذ متزامن (<bdi>20 اتصالاً في وقت واحد</bdi>) لكشف المنافذ المفتوحة وزمن مصافحتها. |
 | **تقارير الـ <bdi>PDF</bdi> الرسمية** | استخراج تقارير فنية عالية الدقة تحمل **شعار مسار الرسمي** وجداول مؤشرات الأداء والتقييم (<bdi>+A</bdi>) بصيغ **<bdi>PDF / HTML</bdi>** و **<bdi>CSV</bdi>** و **<bdi>JSON</bdi>** مع إشعار فوري بمسار حفظ الملف. |
-| **نظام الثيمات الاحترافي والواجهة ثنائية اللغة** | دعم أصيل للعربية (<bdi>RTL</bdi>) والإنجليزية (<bdi>LTR</bdi>)، مع **الوضع الداكن الاحترافي (<bdi>Carbon Slate</bdi>)** الخالي من التشتيت و**الوضع النهاري المريح للعين (<bdi>Soft Daylight</bdi>)**، وشاشة إقلاع تفاعلية مع نغمة اختيارية، وأيقونات <bdi>SVG</bdi> متجهة، وشريط تحكم عمودي بالزاوية السفلية اليمنى للتكبير (<bdi>80%–150%</bdi>) واللغة والإعدادات. |
+| **الثيمات والواجهة ثنائية اللغة** | دعم أصيل للعربية (<bdi>RTL</bdi>) والإنجليزية (<bdi>LTR</bdi>)، وثلاثة ثيمات (**فحمي** و**ورقي** و**تباين عالٍ**) مع خيار **حسب النظام**، وحالة تظهر بالشكل واللون معاً، وحجم واجهة من <bdi>85%</bdi> إلى <bdi>150%</bdi>، وشريط جانبي بالأسماء أو بالأيقونات فقط، وصوت بداية اختياري. |
 
 ---
 
 ## 📸 معاينة واجهة البرنامج
 
-### 1. تتبع المسار البصري والخريطة الشبكية (الوضع الداكن)
-> عرض حي لرحلة الحزم عبر 4 مراحل من جهازك حتى الوجهة النهائية في الوضع الداكن الاحترافي، مع جدول تفصيلي لكل قفزة ونسب الفقد ومنحنى الاستجابة لآخر 60 ثانية.
+### 1. فحص المسار
+> الحكم أولاً، ثم كل قفزة مع شبكتها والفقد والمتوسط والتذبذب ومدى الاستجابة على مقياس واحد. اختر قفزة لترى تفاصيلها وآخر عيناتها.
 
 <p align="center">
-  <img src="docs/screenshots/masar-mtr-ar.png" alt="التتبع البصري للمسار باللغة العربية في الوضع الداكن" width="100%" />
+  <img src="docs/screenshots/masar-mtr-ar.png" alt="فحص المسار بالثيم الفحمي" width="100%" />
 </p>
 
-### 2. عدّاد قياس السرعة الدائري المباشر (الوضع الداكن)
-> عدّاد قياس حي بقطر مريح يعرض سرعة التحميل الفعلية عبر <bdi>12</bdi> قناة <bdi>TCP</bdi> متزامنة عبر خوادم <bdi>Cloudflare Anycast</bdi>، مع الاستجابة والذروة ومصفوفة استجابة الحواف العالمية باللغة العربية.
+### 2. قياس السرعة أثناء الفحص
+> التحميل والرفع على مقياس واحد، مع الاستجابة تحت الضغط والشبكات القريبة أثناء تقدّم الفحص.
 
 <p align="center">
-  <img src="docs/screenshots/masar-speed-dial-ar.png" alt="عدّاد قياس السرعة المباشر في تطبيق مسار باللغة العربية" width="100%" />
+  <img src="docs/screenshots/masar-speed-live-ar.png" alt="قياس السرعة أثناء الفحص" width="100%" />
 </p>
 
-### 3. بطاقة نتيجة قياس السرعة المعتمدة ومؤشرات <bdi>Bufferbloat</bdi> (الوضع الداكن)
-> عرض النتيجة النهائية للتحميل والرفع مع **الذروة (أعلى سرعة)**، ومقارنة استجابة الخمول مقابل الضغط (**تأثر الضغط <bdi>Bufferbloat</bdi> بتقدير <bdi>+A</bdi>**)، وزر استخراج تقرير **<bdi>PDF</bdi>** بضغطة واحدة، ومقارنة حية لزمن استجابة الحواف السحابية العالمية.
+### 3. نتيجة قياس السرعة
+> حكم بلغة واضحة، وأعلى سرعة وصل لها الاتصال، والاستجابة بدون ضغط وتحته، وتقرير **<bdi>PDF</bdi>** بضغطة واحدة.
 
 <p align="center">
-  <img src="docs/screenshots/masar-speed-score-ar.png" alt="بطاقة نتيجة قياس السرعة ومؤشرات Bufferbloat في مسار باللغة العربية" width="100%" />
+  <img src="docs/screenshots/masar-speed-score-ar.png" alt="نتيجة قياس السرعة" width="100%" />
 </p>
 
 ---
@@ -309,17 +313,21 @@ masar/
 ├── main.go                             # إعدادات النافذة الرئيسية وتضمين الموارد
 ├── report_export.go                    # محرك حفظ وتصدير تقارير تتبع المسار (HTML / CSV / TXT)
 ├── report_speed.go                     # محرك إنشاء تقارير فحص السرعة الرسمية (PDF / HTML) بالشعار
+├── report_theme.go                     # الألوان والشعار المشتركة بين تقارير HTML
 ├── updater.go / updater_windows.go     # نظام التحديث التلقائي الآمن والتحقق ببصمة SHA-256
 ├── internal/
 │   ├── mtr/                            # محرك فحص ICMPv4، وتصفية القفزات الصامتة، وذاكرة Geo/ASN
 │   └── nettools/                       # محرك فحص السرعة (12/8 قنوات)، وفاحص DNS والمنافذ
 ├── frontend/
 │   └── src/
-│       ├── App.jsx                     # الواجهة الرئيسية ثنائية اللغة (MTR، DNS، المنافذ، السرعة)
-│       ├── ReportStudio.jsx            # نافذة معاينة التقارير وشرح جميع المؤشرات
-│       ├── UpdateManager.jsx           # واجهة التحقق من التحديثات والتثبيت الآمن
-│       └── motion/                     # محرك الانميشن السلس بسرعة 60 إطاراً في الثانية
-├── docs/screenshots/                   # لقطات شاشة حديثة عالية الدقة لواجهة التطبيق بالوضع الداكن
+│       ├── App.jsx                     # إطار النافذة والتنقل والحالة المشتركة
+│       ├── screens/                    # شاشات المسار والسرعة وDNS والمنافذ والإعدادات
+│       ├── ui/                         # شريط العنوان والشريط الجانبي والرسم البياني والقائمة
+│       ├── hooks/                      # الفحص وقياس السرعة والأدوات والتصدير والإعدادات المحفوظة
+│       ├── lib/                        # الثيمات والنصوص والأحكام وبيانات المعاينة
+│       ├── ReportStudio*.jsx           # نافذة التقارير وبناء التقارير في المتصفح
+│       └── UpdateManager.jsx           # واجهة التحقق من التحديثات والتثبيت الآمن
+├── docs/screenshots/                   # لقطات الواجهة (node scripts/capture.cjs)
 └── build/windows/installer/project.nsi # سكربت بناء المثبت الرسمي (Masar-Setup.exe)
 ```
 
