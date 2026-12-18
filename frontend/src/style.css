@@ -600,6 +600,76 @@ main {
   color: var(--mute);
 }
 
+/* The drop-down of a select, drawn like .menu. Older WebView2 versions show the system one. */
+@supports (appearance: base-select) {
+  select.field,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select.field {
+    min-width: 206px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+  }
+  select.field::picker-icon {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border: solid var(--mute);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+  select.field:open::picker-icon {
+    margin-top: 4px;
+    rotate: 225deg;
+  }
+  ::picker(select) {
+    --hover: color-mix(in srgb, var(--sel) 90%, var(--ink));
+    margin-block: 6px;
+    padding: 6px;
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .field option {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border-radius: 5px;
+    background: linear-gradient(var(--hover), var(--hover)) left / 0 100% no-repeat;
+    cursor: pointer;
+  }
+  [dir="rtl"] .field option {
+    background-position: right;
+  }
+  .field option:is(:hover, :focus-visible) {
+    background-size: 100% 100%;
+    outline: none;
+  }
+  .field option:checked {
+    font-weight: 600;
+  }
+  .field option::checkmark {
+    content: "";
+    flex: none;
+    order: 1;
+    width: 6px;
+    height: 12px;
+    margin-inline: auto 4px;
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+}
+
 .verdict {
   position: relative;
   flex: none;
@@ -1532,6 +1602,18 @@ kbd {
   }
   .segment button:not([aria-pressed="true"]) {
     transition: background-size 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  select.field::picker-icon {
+    transition: rotate 220ms cubic-bezier(0.3, 1.4, 0.5, 1), margin-top 220ms;
+  }
+  ::picker(select):popover-open {
+    animation: rise 240ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .field option {
+    transition: background-size 200ms cubic-bezier(0.2, 0.8, 0.3, 1), text-indent 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .field option:hover {
+    text-indent: 5px;
   }
   .segment-on {
     transition: clip-path 340ms cubic-bezier(0.3, 1.2, 0.4, 1);
