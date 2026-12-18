@@ -248,12 +248,13 @@ button:disabled {
   padding: 0 14px;
   white-space: nowrap;
 }
-.segment button:hover:not(:disabled) {
+.segment button:hover:not(:disabled, [aria-pressed="true"]) {
   background: var(--sel);
 }
 .segment button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
+  cursor: default;
 }
 .segment button:focus-visible {
   outline-offset: -3px;
@@ -1394,7 +1395,6 @@ tr:last-child .hop-no::before {
 
 @media (prefers-reduced-motion: no-preference) {
   .btn,
-  .segment button,
   .choice,
   .sidebar button,
   .window-controls button,
