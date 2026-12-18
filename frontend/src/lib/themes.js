@@ -16,4 +16,9 @@ export const normalizeTheme = (value) => {
   return THEME_CHOICES.includes(v) ? v : "charcoal";
 };
 
+// The report theme: a fixed one, or "app" to follow the app.
+export const REPORT_THEME_CHOICES = ["app", ...Object.keys(THEMES)];
+
+export const normalizeReportTheme = (value) => (REPORT_THEME_CHOICES.includes(value) ? value : "app");
+
 export const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

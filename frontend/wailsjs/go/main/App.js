@@ -6,32 +6,8 @@ export function CheckForUpdates() {
   return window['go']['main']['App']['CheckForUpdates']();
 }
 
-export function CopySupportSummary() {
-  return window['go']['main']['App']['CopySupportSummary']();
-}
-
-export function CopySupportSummaryWithLang(arg1) {
-  return window['go']['main']['App']['CopySupportSummaryWithLang'](arg1);
-}
-
 export function DownloadAndInstallUpdate() {
   return window['go']['main']['App']['DownloadAndInstallUpdate']();
-}
-
-export function ExportReport(arg1) {
-  return window['go']['main']['App']['ExportReport'](arg1);
-}
-
-export function ExportReportWithLang(arg1, arg2) {
-  return window['go']['main']['App']['ExportReportWithLang'](arg1, arg2);
-}
-
-export function ExportSpeedReport(arg1) {
-  return window['go']['main']['App']['ExportSpeedReport'](arg1);
-}
-
-export function FormatSpeedHTMLReport(arg1) {
-  return window['go']['main']['App']['FormatSpeedHTMLReport'](arg1);
 }
 
 export function GetAppVersion() {
@@ -84,6 +60,10 @@ export function RunSpeedBenchmark() {
 
 export function RunTLSInspect(arg1, arg2) {
   return window['go']['main']['App']['RunTLSInspect'](arg1, arg2);
+}
+
+export function SaveReport(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveReport'](arg1, arg2, arg3);
 }
 
 export function StartSpeedBenchmark() {

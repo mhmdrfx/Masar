@@ -2,7 +2,7 @@ import React from "react";
 import { guideSections } from "../lib/guide.js";
 import { THEME_CHOICES, THEMES } from "../lib/themes.js";
 import Logo from "../ui/Logo.jsx";
-import { Segment } from "../ui/parts.jsx";
+import { ReportTheme, Segment } from "../ui/parts.jsx";
 import { UpdateSettings } from "../ui/Updates.jsx";
 
 const ZOOMS = [0.85, 0.9, 1, 1.1, 1.25, 1.5];
@@ -58,6 +58,11 @@ export default function SettingsScreen({ t, settings, version }) {
               </button>
             ))}
           </div>
+        </section>
+
+        <section>
+          <h2>{t.reportTheme}</h2>
+          <ReportTheme t={t} settings={settings} />
         </section>
 
         <section>

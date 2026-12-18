@@ -18,6 +18,6 @@ const ar = [
 ];
 
 // Keeps "5%" and "45 ms" in reading order inside Arabic text.
-const isolate = (text) => text.replace(/[\d.–]+(%| ms)/g, "\u2066$&\u2069");
+export const isolate = (text) => text.replace(/[\d.–]+(%| ms| Mbps)/g, "\u2066$&\u2069");
 
 export const metricGuide = (lang) => (lang === "ar" ? ar.map((row) => row.map(isolate)) : en);

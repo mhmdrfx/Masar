@@ -1,449 +1,264 @@
-import { REPORT_THEME_CSS } from "./reportTheme.js";
+// The path reports: a printable page, a text summary and a CSV table. They use the same
+// verdicts and wording as the screen, so a report never says something the app does not.
+import { MIN_SAMPLES } from "./constants.js";
+import { isolate, metricGuide } from "./metrics.js";
+import { escapeHtml, facts, ltr, mark, reportPage, stamp, verdictBox } from "./reportPage.js";
+import { STRINGS } from "./strings.js";
+import { BAD, chartPoints, destinationOf, GOOD, hopLevel, hopNetwork, isLimited, isSilent, NONE, pathVerdict, samplesOf, WARN } from "./verdict.js";
 
-function formatArabicCount(n, singular, dual, pluralFew, pluralMany) {
-  const count = Number(n) || 0;
-  if (count === 0) return `0 ${singular}`;
-  if (count === 1) return `${singular} (${count})`;
-  if (count === 2) return `${dual} (${count})`;
-  if (count >= 3 && count <= 10) return `${count} ${pluralFew}`;
-  return `${count} ${pluralMany}`;
+const ms = (v) => `${(v || 0).toFixed(1)} ms`;
+const pct = (v) => `${(v || 0).toFixed(1)}%`;
+
+/** One hop's state in a few words: { level, text }. */
+export function hopStatus(hop, hops, health, lang) {
+  const ar = lang === "ar";
+  if (isSilent(hop)) {
+    return hop === destinationOf(hops)
+      ? { level: BAD, text: ar ? "الوجهة لا ترد" : "Destination does not reply" }
+      : { level: NONE, text: ar ? "لا يرد (طبيعي)" : "No reply (normal)" };
+  }
+  if (samplesOf(hops) < MIN_SAMPLES) return { level: NONE, text: ar ? "العينات قليلة" : "Too few samples" };
+  const level = hopLevel(hop, hops, health);
+  if (health?.culpritHop === hop.hop) return { level, text: ar ? "الخلل يبدأ هنا" : "Problem starts here" };
+  if (isLimited(hop, hops)) return { level, text: ar ? "يرد على بعض الفحوص فقط" : "Answers some probes only" };
+  if (level === BAD) return { level, text: ar ? "فقد مرتفع" : "High loss" };
+  if (level === WARN) return { level, text: ar ? "فقد ملحوظ" : "Some loss" };
+  return { level, text: ar ? "سليم" : "Good" };
 }
 
-function formatEnglishCount(n, singular, plural) {
-  const count = Number(n) || 0;
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
-export function buildBrowserDetailedReport(snap, lang = "ar", localizedHealth = null, customVersion = "") {
-  const isAr = lang === "ar";
+/** Parts every path report needs, worked out once. */
+function gather(snap, lang) {
   const hops = snap?.hops || [];
-  const health = snap?.health || { severity: "idle", status: "", detail: "" };
-  const scoreText = health.severity === "idle" ? "—" : `${health.score}%`;
-  const verdictTitle = localizedHealth?.status || health.status || "";
-  const verdictDetail = localizedHealth?.detail || health.detail || "";
-  const verStr = customVersion ? `v${customVersion}` : "v1.x";
-
-  const hop1 = hops.find((h) => h.hop === 1) || null;
-  const ispHop =
-    hops.find((h) => (h.hop === 2 || h.hop === 3) && h.received > 0) ||
-    hops.find((h) => h.hop === 2 || h.hop === 3) ||
-    null;
-  const destHop =
-    hops.find((h) => h.reachedDest) || (hops.length > 0 ? hops[hops.length - 1] : null);
-  const silentCount = hops.filter(
-    (h) => !h.ip || (h.received === 0 && h.lossPercent === 0)
-  ).length;
-
-  const readiness = evaluateReadinessFront(destHop, isAr);
-  const nowStr = new Date().toLocaleString(isAr ? "ar-SA" : "en-US");
-
-  if (isAr) {
-    const hopsText = formatArabicCount(
-      hops.length,
-      "قفزة واحدة",
-      "قفزتان",
-      "قفزات",
-      "قفزة"
-    );
-    const lines = [
-      "================================================================================================================",
-      `                    مسار (الإصدار ${customVersion || "الرسمي"}) — التقرير التشخيصي الشامل ومفسر البيانات المستخرجة                        `,
-      "================================================================================================================",
-      "[أولاً] الملخص التنفيذي للفحص",
-      `• الهدف المفحوص          : ${snap?.target || "—"} (${snap?.resolvedIp || "—"})`,
-      `• وقت استخراج التقرير    : ${nowStr} (آخر تحديث: ${snap?.updatedAt || "—"})`,
-      `• مؤشر جودة الاتصال      : ${scoreText}`,
-      `• التشخيص الذكي التلقائي : ${verdictTitle}`,
-      `• التفسير الفني المفصل   : ${verdictDetail}`,
-      "----------------------------------------------------------------------------------------------------------------",
-      "[ثانياً] تحليل مقاطع المسار وعزل مصدر الخلل",
-      hop1 && hop1.received > 0
-        ? `• الراوتر المحلي (القفزة 1) : ${hop1.ip} — المتوسط ${hop1.avgMs.toFixed(1)} ms | الفقد ${hop1.lossPercent.toFixed(1)}% | التذبذب ${hop1.jitterMs.toFixed(1)} ms`
-        : "• الراوتر المحلي (القفزة 1) : صامت ICMP أو لم يستجب مباشرة (لا يؤثر طالما الوجهة سليمة)",
-      ispHop && ispHop.received > 0
-        ? `• بوابة المزود (القفزة ${ispHop.hop}) : ${ispHop.ip} — المتوسط ${ispHop.avgMs.toFixed(1)} ms | الفقد ${ispHop.lossPercent.toFixed(1)}% | التذبذب ${ispHop.jitterMs.toFixed(1)} ms`
-        : "• بوابة المزود              : عبور مباشر نحو الشبكة الدولية",
-      destHop && destHop.received > 0
-        ? `• الوجهة النهائية (#${destHop.hop})      : ${destHop.ip} — المتوسط ${destHop.avgMs.toFixed(1)} ms (الأفضل ${destHop.bestMs.toFixed(1)} / الأسوأ ${destHop.worstMs.toFixed(1)} ms) | الفقد ${destHop.lossPercent.toFixed(1)}%`
-        : "• الوجهة النهائية           : لا توجد ردود مستلمة بعد",
-      `• إجمالي القفزات المكتشفة   : ${hopsText} (منها ${silentCount} عقد عبور صامتة تتجاهل ICMP بشكل طبيعي)`,
-      "----------------------------------------------------------------------------------------------------------------",
-      "[ثالثاً] كفاءة الاتصال للاستخدامات العملية",
-      `• الألعاب التنافسية         : ${readiness.gaming.badge} — ${readiness.gaming.desc}`,
-      `• المكالمات والاجتماعات     : ${readiness.calls.badge} — ${readiness.calls.desc}`,
-      `• البث فائق الدقة 4K        : ${readiness.streaming.badge} — ${readiness.streaming.desc}`,
-      "----------------------------------------------------------------------------------------------------------------",
-      "[رابعاً] سجل قراءات القفزات التفصيلي",
-    ];
-
-    for (const h of hops) {
-      const host = h.hostname ? `${h.ip} (${h.hostname})` : h.ip || "* * * (عقدة صامتة ICMP)";
-      const ev = evaluateSingleHopFront(h, true);
-      lines.push(
-        `  - القفزة #${String(h.hop).padStart(2, "0")}: ${host} | الفقد: ${h.lossPercent.toFixed(1)}% (${h.sent}/${h.received}) | الحالي: ${h.lastMs.toFixed(1)} ms | المتوسط: ${h.avgMs.toFixed(1)} ms | التذبذب: ${h.jitterMs.toFixed(1)} ms | الحالة: ${ev.status}`
-      );
-    }
-
-    lines.push(
-      "----------------------------------------------------------------------------------------------------------------",
-      "[خامساً] دليل شرح البيانات المستخرجة",
-      "• نسبة الفقد %        : من 0% إلى 2% سليم تماماً | من 2% إلى 5% تحذير متوسط | أكثر من 5% خلل يسبب تقطيعاً واضحاً.",
-      "• متوسط الاستجابة     : زمن الذهاب والعودة بالمللي ثانية؛ أقل من 35 مللي ثانية ممتاز، ومن 35 إلى 85 مللي ثانية جيد جداً دولياً.",
-      "• تباين الاستجابة     : مدى استقرار زمن الاستجابة بين كل نبضة وأخرى؛ أقل من 10 مللي ثانية مثالي للألعاب والصوت.",
-      "• العقد الصامتة ICMP  : راوتر عبور يتجاهل رسائل الفحص أمنياً؛ لا يمثل أي عطل طالما استجابت الوجهة النهائية دون فقد.",
-      "================================================================================================================"
-    );
-    return lines.join("\n");
-  }
-
-  const hopsEn = formatEnglishCount(hops.length, "Hop", "Hops");
-  const silentEn = formatEnglishCount(silentCount, "harmless ICMP-filtered transit hop", "harmless ICMP-filtered transit hops");
-
-  const lines = [
-    "================================================================================================================",
-    `                 MASAR ${verStr} — EXECUTIVE NETWORK DIAGNOSTIC REPORT & EXTRACTED METRIC GUIDE                      `,
-    "================================================================================================================",
-    "[1] EXECUTIVE SUMMARY",
-    `• Target Endpoint        : ${snap?.target || "—"} (${snap?.resolvedIp || "—"})`,
-    `• Generated At           : ${nowStr} (Last Sample: ${snap?.updatedAt || "—"})`,
-    `• Connection Health Score: ${scoreText} [${(health.severity || "idle").toUpperCase()}]`,
-    `• Automated Verdict      : ${verdictTitle}`,
-    `• Technical Detail       : ${verdictDetail}`,
-    "----------------------------------------------------------------------------------------------------------------",
-    "[2] SEGMENT ISOLATION ANALYSIS",
-    hop1 && hop1.received > 0
-      ? `• Local Gateway (Hop 1)  : ${hop1.ip} — Avg ${hop1.avgMs.toFixed(1)} ms | Loss ${hop1.lossPercent.toFixed(1)}% | Jitter ${hop1.jitterMs.toFixed(1)} ms`
-      : "• Local Gateway (Hop 1)  : ICMP silent or awaiting reply",
-    ispHop && ispHop.received > 0
-      ? `• ISP Gateway (Hop ${ispHop.hop})    : ${ispHop.ip} — Avg ${ispHop.avgMs.toFixed(1)} ms | Loss ${ispHop.lossPercent.toFixed(1)}% | Jitter ${ispHop.jitterMs.toFixed(1)} ms`
-      : "• ISP Gateway            : Direct transit routing",
-    destHop && destHop.received > 0
-      ? `• Final Target (Hop ${destHop.hop})   : ${destHop.ip} — Avg ${destHop.avgMs.toFixed(1)} ms (Best ${destHop.bestMs.toFixed(1)} / Worst ${destHop.worstMs.toFixed(1)} ms) | Loss ${destHop.lossPercent.toFixed(1)}%`
-      : "• Final Target           : Awaiting probe responses",
-    `• Total Discovered Hops  : ${hopsEn} (${silentEn})`,
-    "----------------------------------------------------------------------------------------------------------------",
-    "[3] APPLICATION READINESS",
-    `• Competitive Gaming     : ${readiness.gaming.badge} — ${readiness.gaming.desc}`,
-    `• VoIP & Video Calls     : ${readiness.calls.badge} — ${readiness.calls.desc}`,
-    `• 4K Streaming & Cloud   : ${readiness.streaming.badge} — ${readiness.streaming.desc}`,
-    "----------------------------------------------------------------------------------------------------------------",
-    "[4] HOP-BY-HOP TELEMETRY TABLE",
-    "Hop  | IP / Hostname                  | Loss %  | Sent/Recv  | Last    | Avg     | Jitter  | Verdict",
-    "-----+--------------------------------+---------+------------+---------+---------+---------+----------------------------",
-  ];
-
-  for (const h of hops) {
-    const host = h.hostname ? `${h.ip} (${h.hostname})` : h.ip || "* * * (ICMP Silent)";
-    const ev = evaluateSingleHopFront(h, false);
-    lines.push(
-      `${String(h.hop).padEnd(4)} | ${host.slice(0, 30).padEnd(30)} | ${h.lossPercent
-        .toFixed(1)
-        .padStart(5)}%  | ${`${h.sent}/${h.received}`.padEnd(10)} | ${h.lastMs
-        .toFixed(1)
-        .padStart(5)}ms | ${h.avgMs.toFixed(1).padStart(5)}ms | ${h.jitterMs
-        .toFixed(1)
-        .padStart(5)}ms | ${ev.status}`
-    );
-  }
-
-  lines.push(
-    "----------------------------------------------------------------------------------------------------------------",
-    "[5] EXTRACTED METRIC GUIDE",
-    "• Loss %      : 0%–2% Healthy | 2%–5% Warning | >5% Critical packet drops causing stalls and lag.",
-    "• Avg RTT (ms): Round-Trip Time in milliseconds (<35 ms Optimal, 35–85 ms Good international, >150 ms High).",
-    "• Jitter (ms) : Mean packet-to-packet RTT variance (<10 ms ideal for gaming and real-time voice).",
-    "• ICMP Silent : Transit router filtering ICMP Time-Exceeded replies; harmless when destination loss is 0%.",
-    "================================================================================================================"
-  );
-  return lines.join("\n");
-}
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-export function buildBrowserCSVReport(snap) {
-  const hops = snap?.hops || [];
-  const rows = [
-    ["Hop", "IP", "Hostname", "ASN", "Location", "AltIPs", "LossPercent", "Sent", "Received", "LastMs", "AvgMs", "BestMs", "WorstMs", "JitterMs"],
-    ...hops.map((h) => [
-      h.hop,
-      h.ip || "*",
-      h.hostname || "",
-      h.asn || "",
-      h.location || "",
-      Array.isArray(h.altIps) ? h.altIps.join(";") : "",
-      Number(h.lossPercent || 0).toFixed(2),
-      h.sent || 0,
-      h.received || 0,
-      Number(h.lastMs || 0).toFixed(2),
-      Number(h.avgMs || 0).toFixed(2),
-      Number(h.bestMs || 0).toFixed(2),
-      Number(h.worstMs || 0).toFixed(2),
-      Number(h.jitterMs || 0).toFixed(2),
-    ]),
-  ];
-  return rows
-    .map((cols) => cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-    .join("\r\n");
-}
-
-export function buildBrowserHTMLReport(snap, lang = "ar", localizedHealth = null, customVersion = "") {
-  const isAr = lang === "ar";
-  const ver = customVersion ? `v${String(customVersion).replace(/^v/i, "")}` : "v1.0.0";
-  const hops = snap?.hops || [];
-  const health = localizedHealth || snap?.health || {};
-  const proto = snap?.protocol || (snap?.ipVersion === 6 ? "ICMPv6" : "ICMPv4");
-  const rowsHtml = hops
-    .map((h) => {
-      const ev = evaluateSingleHopFront(h, isAr);
-      const ecmp = Array.isArray(h.altIps) && h.altIps.length > 0 ? ` (+${h.altIps.length} ECMP)` : "";
-      return `<tr>
-        <td>${h.hop}</td>
-        <td dir="ltr" class="mono">${escapeHtml(h.ip || "* * *")}${escapeHtml(ecmp)}${h.hostname ? `<br><small>${escapeHtml(h.hostname)}</small>` : ""}</td>
-        <td>${escapeHtml([h.asn, h.location].filter(Boolean).join(" • ") || "—")}</td>
-        <td dir="ltr" class="mono">${Number(h.lossPercent || 0).toFixed(1)}%</td>
-        <td dir="ltr" class="mono">${h.sent || 0}/${h.received || 0}</td>
-        <td dir="ltr" class="mono">${Number(h.lastMs || 0).toFixed(1)} ms</td>
-        <td dir="ltr" class="mono">${Number(h.avgMs || 0).toFixed(1)} ms</td>
-        <td dir="ltr" class="mono">${Number(h.jitterMs || 0).toFixed(1)} ms</td>
-        <td>${escapeHtml(ev.status)}</td>
-      </tr>`;
-    })
-    .join("");
-  return `<!DOCTYPE html>
-<html lang="${isAr ? "ar" : "en"}" dir="${isAr ? "rtl" : "ltr"}">
-<head>
-<meta charset="UTF-8" />
-<title>Masar Report — ${escapeHtml(snap?.target || "Diagnostic")}</title>
-<style>${REPORT_THEME_CSS}
-  body { font-family: var(--sans); margin: 28px; color: var(--ink); background: var(--page); }
-  .card { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-bottom: 18px; }
-  h1 { margin: 0 0 8px; font-size: 20px; }
-  .meta { font-size: 13px; color: var(--mute); }
-  table { width: 100%; border-collapse: collapse; background: var(--sheet); font-size: 12px; }
-  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: start; }
-  th { background: var(--head); font-weight: 700; }
-  .mono { font-family: var(--mono); }
-  @media print { body { background: var(--sheet); margin: 12px; } }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h1>${isAr ? "تقرير مسار التشخيصي" : "Masar Network Diagnostic Report"} (${escapeHtml(ver)})</h1>
-    <div class="meta">${isAr ? "الهدف" : "Target"}: <span class="mono" dir="ltr">${escapeHtml(snap?.target || "—")}</span> • ${escapeHtml(proto)} • ${escapeHtml(snap?.updatedAt || "")}</div>
-    <p><strong>${escapeHtml(health.status || "")}</strong> — ${escapeHtml(health.detail || "")}</p>
-  </div>
-  <div class="card">
-    <table>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>${isAr ? "العنوان / المضيف" : "IP / Hostname"}</th>
-          <th>Geo / ASN</th>
-          <th>${isAr ? "الفقد" : "Loss %"}</th>
-          <th>${isAr ? "المرسل/المستلم" : "Sent/Recv"}</th>
-          <th>${isAr ? "اللحظي" : "Last"}</th>
-          <th>${isAr ? "المتوسط" : "Avg"}</th>
-          <th>${isAr ? "التذبذب" : "Jitter"}</th>
-          <th>${isAr ? "التقييم" : "Verdict"}</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-  </div>
-</body>
-</html>`;
-}
-
-export function evaluateSingleHopFront(h, isAr) {
-  if (!h || !h.ip || (h.received === 0 && h.lossPercent === 0)) {
-    return {
-      tone: "slate",
-      status: isAr ? "صامت ICMP — فلترة طبيعية" : "ICMP Silent — Harmless",
-    };
-  }
-  if (h.lossPercent > 5.0) {
-    return {
-      tone: "red",
-      status: isAr ? "فقد حزم مرتفع (أكثر من 5%)" : "Critical Loss (>5%)",
-    };
-  }
-  if (h.lossPercent > 2.0 || h.jitterMs > 20.0) {
-    return {
-      tone: "amber",
-      status: isAr ? "تذبذب متوسط يحتاج إلى مراقبة" : "Moderate Jitter / Loss",
-    };
-  }
+  const dest = destinationOf(hops);
+  const near = hops.find((h) => h.hop === 1);
+  const isp = hops.find((h) => (h.hop === 2 || h.hop === 3) && !isSilent(h) && h !== dest);
+  const scored = samplesOf(hops) >= MIN_SAMPLES && snap?.health?.severity !== "idle";
   return {
-    tone: "emerald",
-    status: isAr ? "مستقر وسليم تماماً" : "Healthy & Stable",
+    t: STRINGS[lang],
+    hops,
+    dest: dest && !isSilent(dest) ? dest : null,
+    near: near && !isSilent(near) ? near : null,
+    isp,
+    replied: hops.filter((h) => !isSilent(h)).length,
+    verdict: pathVerdict({ snapshot: snap, running: snap?.running, lang }),
+    score: scored ? `${snap.health.score}%` : "",
+    mos: scored && snap.mosScore > 0 ? snap.mosScore.toFixed(1) : "",
+    uses: scored ? evaluateReadinessFront(dest, lang === "ar") : null,
   };
 }
 
-export function evaluateReadinessFront(destHop, isAr) {
-  if (!destHop || destHop.received === 0) {
-    return isAr
-      ? {
-          gaming: {
-            tone: "slate",
-            badge: "بانتظار القراءات",
-            desc: "ابدأ فحص المسار لقياس كفاءة زمن الاستجابة وثباتها للألعاب التنافسية.",
-          },
-          calls: {
-            tone: "slate",
-            badge: "بانتظار القراءات",
-            desc: "ابدأ فحص المسار لتقييم ثبات الصوت والفيديو اللحظي.",
-          },
-          streaming: {
-            tone: "slate",
-            badge: "بانتظار القراءات",
-            desc: "ابدأ فحص المسار لتحليل استقرار نقل البيانات وجودة البث.",
-          },
-        }
-      : {
-          gaming: {
-            tone: "slate",
-            badge: "Awaiting Telemetry",
-            desc: "Start a trace to evaluate RTT and jitter for online gaming.",
-          },
-          calls: {
-            tone: "slate",
-            badge: "Awaiting Telemetry",
-            desc: "Start a trace to measure voice and video stability.",
-          },
-          streaming: {
-            tone: "slate",
-            badge: "Awaiting Telemetry",
-            desc: "Start a trace to verify packet delivery stability.",
-          },
-        };
+const useRows = (t, uses) => [
+  [t.useGaming, uses.gaming],
+  [t.useCalls, uses.calls],
+  [t.useStreaming, uses.streaming],
+];
+
+const numberOfAsn = (hop) => (hop.asn || "").match(/^AS\d+/)?.[0];
+
+// The last samples as a small line; a lost packet breaks it and leaves a red tick.
+function sparkline(hop) {
+  const points = chartPoints(hop).slice(-40);
+  const values = points.filter((p) => !p.lost).map((p) => p.v);
+  if (values.length < 2) return "—";
+  const [w, h] = [90, 20];
+  const low = Math.min(...values);
+  const span = Math.max(Math.max(...values) - low, 4);
+  const x = (i) => (2 + (i / (points.length - 1)) * (w - 4)).toFixed(1);
+  let line = "";
+  let ticks = "";
+  let pen = "M";
+  points.forEach((p, i) => {
+    if (p.lost) {
+      ticks += `M${x(i)} 2V${h - 2}`;
+      pen = "M";
+    } else {
+      line += `${pen}${x(i)} ${(h - 3 - ((p.v - low) / span) * (h - 6)).toFixed(1)}`;
+      pen = "L";
+    }
+  });
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${line}" fill="none" style="stroke:var(--accent)" stroke-width="1.5" stroke-linejoin="round"/>${
+    ticks ? `<path d="${ticks}" style="stroke:var(--bad)" stroke-width="1.5"/>` : ""
+  }</svg>`;
+}
+
+function hopRow(hop, hops, health, t, lang) {
+  const { level, text } = hopStatus(hop, hops, health, lang);
+  const [name, about] = hopNetwork(hop, lang);
+  const silent = isSilent(hop);
+  const num = (value) => `<td class="num">${silent ? "—" : ltr(value)}</td>`;
+  // Two values follow the order of their heading, which runs right to left in Arabic.
+  const pair = (a, b) => `<td class="num">${ltr(a)} / ${ltr(b)}</td>`;
+  const more = hop.altIps?.length ? `<div class="mute small">${escapeHtml(t.otherAddresses)}: ${hop.altIps.length}</div>` : "";
+  const under = [numberOfAsn(hop), about].filter(Boolean).map((p) => `<bdi>${escapeHtml(p)}</bdi>`).join(t.sep);
+  return `<tr>
+        <th scope="row" class="num">${hop.hop}</th>
+        <td>${hop.ip ? `<span class="num nowrap">${ltr(hop.ip)}</span>` : "—"}${hop.hostname ? `<div class="mute small">${ltr(hop.hostname)}</div>` : ""}${more}</td>
+        <td>${hop.ip ? `<bdi>${escapeHtml(name)}</bdi>${under ? `<div class="mute small">${under}</div>` : ""}` : "—"}</td>
+        ${num(pct(hop.lossPercent))}
+        ${pair(hop.sent || 0, hop.received || 0)}
+        ${num(ms(hop.avgMs))}${silent ? num("") : pair((hop.bestMs || 0).toFixed(1), (hop.worstMs || 0).toFixed(1))}${num(ms(hop.jitterMs))}
+        <td>${silent ? "—" : sparkline(hop)}</td>
+        <td class="nowrap">${mark(level, text)}</td>
+      </tr>`;
+}
+
+export function buildPathReport(snap, lang, version, theme) {
+  const { t, hops, dest, near, isp, replied, verdict, score, mos, uses } = gather(snap, lang);
+  const card = (label, value, note = "") =>
+    `<div class="card"><h3>${escapeHtml(label)}</h3><b>${value}</b>${note ? `<span class="mute small">${note}</span>` : ""}</div>`;
+  const hopCard = (label, hop) =>
+    card(label, hop ? ltr(ms(hop.avgMs)) : escapeHtml(t.silent), hop ? `${escapeHtml(t.loss)} ${ltr(pct(hop.lossPercent))}` : "");
+  const ar = lang === "ar";
+
+  const body = `
+    ${facts([
+      [t.target, ltr(snap.target)],
+      [t.address, snap.resolvedIp && snap.resolvedIp !== snap.target ? ltr(snap.resolvedIp) : ""],
+      [t.protocol, ltr(snap.protocol || (snap.ipVersion === 6 ? "ICMPv6" : "ICMP"))],
+      [t.lastReading, snap.updatedAt ? ltr(snap.updatedAt) : ""],
+    ])}
+    ${verdictBox({ ...verdict, detail: isolate(verdict.detail) }, score ? `<div class="score"><b dir="ltr">${score}</b><span class="mute small">${escapeHtml(t.quality)}</span></div>` : "")}
+
+    <h2>${escapeHtml(t.keyReadings)}</h2>
+    <div class="cards">
+      ${hopCard(ar ? "الراوتر المحلي" : "Local router", near)}
+      ${isp ? hopCard(ar ? `شبكة المزود (القفزة ${isp.hop})` : `Provider network (hop ${isp.hop})`, isp) : ""}
+      ${hopCard(ar ? "الوجهة" : "Destination", dest)}
+      ${dest ? card(t.jitter, ltr(ms(dest.jitterMs)), escapeHtml(ar ? "عند الوجهة" : "at the destination")) : ""}
+      ${mos ? card(t.mos, ltr(`${mos} / 5`)) : ""}
+      ${card(t.hopsCount, hops.length, `${escapeHtml(t.repliedCount)} ${replied}`)}
+    </div>
+${
+  uses
+    ? `
+    <h2>${escapeHtml(t.suits)}</h2>
+    <div class="cards">${useRows(t, uses)
+      .map(([label, use]) => `<div class="card"><h3>${escapeHtml(label.replace(":", ""))}</h3><b>${mark(use.level, use.badge)}</b><span class="small">${escapeHtml(isolate(use.desc))}</span></div>`)
+      .join("")}</div>`
+    : ""
+}
+    <h2>${escapeHtml(t.hopByHop)}</h2>
+    <div class="wide"><table>
+      <thead><tr>${["#", t.address, t.network, t.loss, t.sentReceived, t.avg, t.lowHigh, t.jitter, t.history, t.status]
+        .map((h) => `<th scope="col">${escapeHtml(h)}</th>`)
+        .join("")}</tr></thead>
+      <tbody>${hops.map((h) => hopRow(h, hops, snap.health, t, lang)).join("")}</tbody>
+    </table></div>
+
+    <section class="whole"><h2>${escapeHtml(t.readings)}</h2>
+    <div class="wide"><table>
+      <thead><tr><th scope="col">${escapeHtml(t.reading)}</th><th scope="col">${escapeHtml(t.meaning)}</th>${[
+        [GOOD, t.levelGood],
+        [WARN, t.levelWarn],
+        [BAD, t.levelBad],
+      ]
+        .map(([level, name]) => `<th scope="col">${mark(level, name)}</th>`)
+        .join("")}</tr></thead>
+      <tbody>${metricGuide(lang)
+        .map(([name, meaning, ...ranges]) => `<tr><th scope="row" class="nowrap">${escapeHtml(name)}</th><td>${escapeHtml(meaning)}</td>${ranges.map((r) => `<td class="nowrap"><bdi>${escapeHtml(r)}</bdi></td>`).join("")}</tr>`)
+        .join("")}<tr><th scope="row" class="nowrap">${escapeHtml(t.silent)}</th><td colspan="4">${escapeHtml(t.silentNote)}</td></tr></tbody>
+    </table></div></section>`;
+
+  return reportPage({ t, lang, theme, version, title: t.pathReport, fileTitle: `${t.pathReport} - ${snap.target}`, landscape: true, body });
+}
+
+/** Plain text for a chat or support ticket. */
+export function buildTextSummary(snap, lang, version) {
+  const { t, hops, verdict, score, mos, uses } = gather(snap, lang);
+  const ar = lang === "ar";
+  // Keeps addresses and readings in order when the text is pasted into an Arabic message.
+  const iso = (v) => (ar ? `\u2066${v}\u2069` : v);
+  const target = snap.resolvedIp && snap.resolvedIp !== snap.target ? `${snap.target} (${snap.resolvedIp})` : snap.target;
+  const lines = [
+    `${t.pathReport}${t.sep}${t.app} ${iso(`v${version}`)}`,
+    `${t.target}: ${iso(target)}`,
+    `${t.testedAt}: ${iso(stamp())}`,
+    "",
+    `${t.result}: ${verdict.title}`,
+    ar ? isolate(verdict.detail) : verdict.detail,
+    [score && `${t.quality}: ${iso(score)}`, mos && `${t.mos}: ${iso(`${mos} / 5`)}`].filter(Boolean).join(t.sep),
+    "",
+  ];
+  if (uses) {
+    lines.push(`${t.suits}:`, ...useRows(t, uses).map(([label, use]) => `- ${label} ${use.badge}`), "");
   }
-
-  const loss = destHop.lossPercent || 0;
-  const avg = destHop.avgMs || 0;
-  const jit = destHop.jitterMs || 0;
-
-  let gaming, calls, streaming;
-
-  if (loss <= 0.5 && avg <= 45 && jit <= 6) {
-    gaming = isAr
-      ? {
-          tone: "emerald",
-          badge: "ممتاز (احترافي)",
-          desc: `استجابة فورية (${avg.toFixed(1)} مللي ثانية) وتباين شبه معدوم (${jit.toFixed(1)} مللي ثانية) دون أي تقطيع.`,
-        }
-      : {
-          tone: "emerald",
-          badge: "Pro Grade",
-          desc: `Ultra-responsive ${avg.toFixed(1)} ms RTT and ${jit.toFixed(1)} ms jitter with crisp hit registration.`,
-        };
-  } else if (loss <= 2.0 && avg <= 95 && jit <= 15) {
-    gaming = isAr
-      ? {
-          tone: "sky",
-          badge: "جيد ومستقر",
-          desc: `مناسب للعب عبر الخوادم الإقليمية والدولية (${avg.toFixed(1)} مللي ثانية) باستقرار جيد.`,
-        }
-      : {
-          tone: "sky",
-          badge: "Playable & Stable",
-          desc: `Solid international routing (${avg.toFixed(1)} ms RTT, ${loss.toFixed(1)}% loss).`,
-        };
-  } else {
-    gaming = isAr
-      ? {
-          tone: "red",
-          badge: "غير مستقر للألعاب",
-          desc: `يوجد فقد (${loss.toFixed(1)}%) أو تذبذب (${jit.toFixed(1)} مللي ثانية) قد يسبب تأخراً أو ارتداداً أثناء اللعب.`,
-        }
-      : {
-          tone: "red",
-          badge: "Lag / Rubber-Banding Risk",
-          desc: `Elevated loss (${loss.toFixed(1)}%) or jitter (${jit.toFixed(1)} ms) impacts real-time sync.`,
-        };
+  lines.push(`${t.hopByHop}:`);
+  for (const h of hops) {
+    const status = hopStatus(h, hops, snap.health, lang).text;
+    const readings = [`${t.avg} ${iso(ms(h.avgMs))}`, `${t.loss} ${iso(pct(h.lossPercent))}`, `${t.jitter} ${iso(ms(h.jitterMs))}`];
+    const network = h.ip ? hopNetwork(h, lang)[0] : "";
+    lines.push(
+      `${h.hop}. ${[h.ip ? iso(h.ip) : "", network && iso(network), ...(isSilent(h) ? [] : readings), status].filter(Boolean).join(t.sep)}`
+    );
   }
+  return lines.filter((line, i) => line || lines[i - 1]).join("\n").trim();
+}
 
-  if (loss <= 1.0 && avg <= 120 && jit <= 18) {
-    calls = isAr
-      ? {
-          tone: "emerald",
-          badge: "نقاء عالٍ جداً",
-          desc: "ثبات ممتاز لمكالمات الصوت والاجتماعات المرئية المباشرة دون تقطيع صوتي.",
-        }
-      : {
-          tone: "emerald",
-          badge: "Crystal Clear",
-          desc: "Ideal packet pacing for Zoom, Teams, Discord, and VoIP calls.",
-        };
-  } else if (loss <= 3.0 && jit <= 30) {
-    calls = isAr
-      ? {
-          tone: "amber",
-          badge: "مقبول مع تذبذب طفيف",
-          desc: "يعمل بصورة عامة مع احتمالية ظهور تقطعات لحظية قصيرة عند ضغط الشبكة.",
-        }
-      : {
-          tone: "amber",
-          badge: "Moderate",
-          desc: "Usable for calls, though brief audio jitter may occur under load.",
-        };
-  } else {
-    calls = isAr
-      ? {
-          tone: "red",
-          badge: "تقطيع صوتي محتمل",
-          desc: "ارتفاع الفقد أو التذبذب يؤدي إلى تأخر أو تقطع ملحوظ في الصوت والصورة.",
-        }
-      : {
-          tone: "red",
-          badge: "Audio Drop Risk",
-          desc: "High packet loss or jitter will degrade real-time audio and video streams.",
-        };
-  }
+// A cell that starts like a formula would run when Excel opens the file.
+const csvCell = (value) => {
+  const text = String(value ?? "");
+  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+};
 
-  if (loss <= 1.5) {
-    streaming = isAr
-      ? {
-          tone: "emerald",
-          badge: "مثالي للبث 4K",
-          desc: "نقل حزم نقي ومستقر يدعم البث فائق الدقة والتخزين السحابي بسلاسة تامة.",
-        }
-      : {
-          tone: "emerald",
-          badge: "Optimal 4K Ready",
-          desc: "Clean packet delivery ensures smooth buffering and rapid TCP throughput.",
-        };
-  } else if (loss <= 4.0) {
-    streaming = isAr
-      ? {
-          tone: "amber",
-          badge: "جيد مع إعادة إرسال",
-          desc: "يعمل البث بصورة جيدة، لكن فقد الحزم يقلل من أقصى سرعة فعلية لتحميل الملفات الكبيرة.",
-        }
-      : {
-          tone: "amber",
-          badge: "Fair (TCP Retries)",
-          desc: "Streaming works via buffering, but packet drops throttle peak download speed.",
-        };
-  } else {
-    streaming = isAr
-      ? {
-          tone: "red",
-          badge: "بطء وتوقف متكرر",
-          desc: "فقد الحزم المرتفع يجبر التطبيقات على إعادة طلب البيانات ويخفض دقة العرض تلقائياً.",
-        }
-      : {
-          tone: "red",
-          badge: "Buffering Likely",
-          desc: "Significant packet loss forces heavy TCP retransmissions and quality drops.",
-        };
-  }
+export function buildCsvReport(snap, lang, version) {
+  const { t, hops, verdict, score } = gather(snap, lang);
+  const n = (v) => (v || 0).toFixed(1);
+  const rows = [
+    [t.pathReport, `${t.app} v${version}`, stamp()],
+    [t.target, snap.target, t.address, snap.resolvedIp],
+    [t.result, verdict.title, t.quality, score || "—"],
+    [],
+    [t.hop, t.address, t.hostname, t.network, "ASN", t.place, `${t.loss} (%)`, t.sent, t.received, ...[t.last, t.avg, t.lowest, t.highest, t.jitter].map((h) => `${h} (ms)`), t.status],
+    ...hops.map((h) => [
+      h.hop,
+      h.ip,
+      h.hostname,
+      h.ip ? hopNetwork(h, lang)[0] : "",
+      numberOfAsn(h),
+      numberOfAsn(h) ? h.location : "",
+      n(h.lossPercent),
+      h.sent || 0,
+      h.received || 0,
+      ...(isSilent(h) ? ["", "", "", "", ""] : [h.lastMs, h.avgMs, h.bestMs, h.worstMs, h.jitterMs].map(n)),
+      hopStatus(h, hops, snap.health, lang).text,
+    ]),
+  ];
+  // The mark at the start makes Excel read the Arabic correctly.
+  return `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
 
+export const buildJsonReport = (snap, version) =>
+  JSON.stringify({ generator: `Masar v${version}`, generatedAt: new Date().toISOString(), ...snap }, null, 2);
+
+/** What the path suits, judged at the destination: { gaming, calls, streaming }. */
+export function evaluateReadinessFront(dest, ar) {
+  const waiting = { level: NONE, badge: ar ? "لا توجد قراءات" : "No readings", desc: ar ? "الوجهة لم ترد على الفحص." : "The destination did not reply." };
+  if (!dest?.received) return { gaming: waiting, calls: waiting, streaming: waiting };
+
+  const { lossPercent: loss = 0, avgMs: avg = 0, jitterMs: jitter = 0 } = dest;
+  const pick = (level, desc) => ({
+    level,
+    badge: { [GOOD]: ar ? "مناسب" : "Good", [WARN]: ar ? "مقبول" : "Fair", [BAD]: ar ? "غير مناسب" : "Poor" }[level],
+    desc,
+  });
+
+  const gaming =
+    loss <= 0.5 && avg <= 45 && jitter <= 6
+      ? pick(GOOD, ar ? `استجابة ${ms(avg)} وتذبذب ${ms(jitter)}، بلا تأخر ملحوظ.` : `${ms(avg)} latency and ${ms(jitter)} jitter, with no delay you would notice.`)
+      : loss <= 2 && avg <= 95 && jitter <= 15
+      ? pick(WARN, ar ? `استجابة ${ms(avg)}. تكفي أغلب الألعاب، وقد تؤثر في الألعاب التنافسية.` : `${ms(avg)} latency. Fine for most games; competitive ones may feel it.`)
+      : pick(BAD, ar ? `استجابة ${ms(avg)} وتذبذب ${ms(jitter)} وفقد ${pct(loss)}. قد تلاحظ تأخرًا أو تقطعًا.` : `${ms(avg)} latency, ${ms(jitter)} jitter and ${pct(loss)} loss. Expect delay or stutter.`);
+  const calls =
+    loss <= 1 && avg <= 120 && jitter <= 18
+      ? pick(GOOD, ar ? "الصوت والصورة ثابتان." : "Voice and video stay steady.")
+      : loss <= 3 && avg <= 250 && jitter <= 30
+      ? pick(WARN, ar ? "قد يتقطع الصوت للحظات عند ازدحام الشبكة." : "Sound may break up briefly when the network is busy.")
+      : pick(BAD, ar ? "يتأخر الصوت أو يتقطع بوضوح." : "Sound is clearly late or broken up.");
+  const streaming =
+    loss <= 1.5
+      ? pick(GOOD, ar ? "الاتصال ثابت بما يكفي. قِس السرعة لتتأكد من سعة الخط." : "Steady enough. Run the speed test to check the line's capacity.")
+      : loss <= 4
+      ? pick(WARN, ar ? "يعمل البث، لكن الفقد يبطئ التنزيلات الكبيرة." : "Streaming works, but the loss slows large downloads.")
+      : pick(BAD, ar ? "يتوقف البث كثيرًا وتنخفض دقته." : "Streams stall often and drop in quality.");
   return { gaming, calls, streaming };
 }

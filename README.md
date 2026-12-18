@@ -59,7 +59,7 @@ Whether you are troubleshooting ISP routing bottlenecks, isolating real packet l
 | **Speed Test** | Bandwidth & latency engine supporting **Adaptive Multi-Connection** (4–12 HTTP/1.1 TCP download streams, 3–8 upload streams) and **Single-Connection** (`1 Stream`) modes, pure **1-RTT TCP Handshake (`SYN → SYN-ACK`) Idle Ping & IQR Outlier-Filtered Jitter**, warmup exclusion, **20-Slice Trimmed Mean** scoring with the usual low–high range, a notice when the server is far or limits requests, a local history of past results, separate **Download & Upload Loaded Latency (Bufferbloat)**, and global Anycast CDN edge matrix (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`). |
 | **Bottleneck & Anomaly Engine** | Waits for at least 20 samples before giving a verdict, ignores a single lost packet, and separates harmless ICMP throttling on intermediate hops from genuine downstream packet loss or ISP congestion. |
 | **DNS Inspector & Port Scanner** | Concurrent benchmarking across public and local gateway DNS resolvers (`A`, `AAAA`, `MX`, `TXT`, `NS`, `CNAME`, `PTR`) alongside a 20-worker concurrent TCP handshake port scanner with service detection. |
-| **PDF Reports & Data Export** | Native Windows save-dialog export generating official **Printable HTML / PDF** speed & route reports (featuring the Masar vector logo, telemetry charts, and Peak/Score breakdowns), plus **CSV** (injection-hardened), **JSON**, and **Plain-Text** formats. |
+| **PDF Reports & Data Export** | Printable route and speed reports that use the same verdicts and wording as the screen. They follow the app theme, or open in **Charcoal**, **Paper** or **High contrast**, and the theme can still be changed inside the report before printing. Also saves **CSV** (safe from formula injection) and **JSON**, and copies a **plain-text** summary. |
 | **Themes & Bilingual UI** | Instant **English (LTR)** / **Arabic (RTL)** switching, three themes (**Charcoal**, **Paper** and **High contrast**) plus **Match system**, status shown by shape as well as colour, interface size from `85%` to `150%`, a sidebar with names or icons only, and an optional startup sound. |
 
 ---
@@ -148,9 +148,6 @@ masar/
 ├── app.go                              # Wails application lifecycle, IPC bindings & updater hooks
 ├── app_windows.go                      # Windows AppUserModelID (mhmdrfx.Masar) & taskbar registration
 ├── main.go                             # Native window configuration & asset embedding
-├── report_export.go                    # Native save-dialog & HTML/CSV/TXT Visual MTR report engine
-├── report_speed.go                     # Official Speed Benchmark PDF/HTML report generator with vector emblem
-├── report_theme.go                     # Colours and logo shared by the exported HTML reports
 ├── updater.go / updater_windows.go     # Clean in-app SHA-256 verified auto-updater
 ├── internal/
 │   ├── mtr/                            # Concurrent ICMPv4 tracer, silent-router filter, Geo/ASN cache
@@ -222,7 +219,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details
 | **تتبع المسار البصري (<bdi>Visual MTR</bdi>)** | إرسال حزم <bdi>ICMPv4 Echo</bdi> منخفضة المستوى لكل قفزة (<bdi>TTL 1–30</bdi>) مع حساب أفضل ومتوسط وأسوأ وآخر استجابة، والتذبذب (<bdi>Jitter</bdi>)، ونسبة الفقد، والموقع الجغرافي واسم مزود الخدمة (<bdi>Geo-IP / ASN</bdi>). |
 | **محرك الحكم على الاتصال** | لا يعطي حكماً قبل <bdi>20</bdi> عينة على الأقل، ولا يعدّ حزمة ضائعة واحدة مشكلة، ويميّز بين التجاهل الطبيعي لردود <bdi>ICMP</bdi> في قفزات العبور وبين الفقد أو الاختناق الحقيقي الذي يؤثر على اتصالك. |
 | **مقارنة <bdi>DNS</bdi> وفاحص المنافذ (<bdi>TCP Ports</bdi>)** | استعلام متوازٍ لسجلات النطاقات (<bdi>A, AAAA, CNAME, MX, NS, TXT, PTR</bdi>) مع قياس زمن الاستجابة، وفاحص منافذ متزامن (<bdi>20 اتصالاً في وقت واحد</bdi>) لكشف المنافذ المفتوحة وزمن مصافحتها. |
-| **تقارير الـ <bdi>PDF</bdi> الرسمية** | استخراج تقارير فنية عالية الدقة تحمل **شعار مسار الرسمي** وجداول مؤشرات الأداء والتقييم (<bdi>+A</bdi>) بصيغ **<bdi>PDF / HTML</bdi>** و **<bdi>CSV</bdi>** و **<bdi>JSON</bdi>** مع إشعار فوري بمسار حفظ الملف. |
+| **تقارير <bdi>PDF</bdi> وتصدير البيانات** | تقارير للمسار والسرعة جاهزة للطباعة، بنفس الأحكام والنصوص التي تظهر على الشاشة. تتبع ثيم التطبيق، أو تفتح بالثيم الذي تختاره (**فحمي** أو **ورقي** أو **تباين عالٍ**)، ويمكن تغييره من داخل التقرير قبل الطباعة. مع حفظ جدول **<bdi>CSV</bdi>** وبيانات **<bdi>JSON</bdi>** ونسخ ملخص نصي. |
 | **الثيمات والواجهة ثنائية اللغة** | دعم أصيل للعربية (<bdi>RTL</bdi>) والإنجليزية (<bdi>LTR</bdi>)، وثلاثة ثيمات (**فحمي** و**ورقي** و**تباين عالٍ**) مع خيار **حسب النظام**، وحالة تظهر بالشكل واللون معاً، وحجم واجهة من <bdi>85%</bdi> إلى <bdi>150%</bdi>، وشريط جانبي بالأسماء أو بالأيقونات فقط، وصوت بداية اختياري. |
 
 ---
@@ -309,9 +306,6 @@ masar/
 ├── app.go                              # إدارة دورة حياة التطبيق والربط البرمجي (Wails IPC)
 ├── app_windows.go                      # تعريف هوية التطبيق في شريط مهام ويندوز (AppUserModelID)
 ├── main.go                             # إعدادات النافذة الرئيسية وتضمين الموارد
-├── report_export.go                    # محرك حفظ وتصدير تقارير تتبع المسار (HTML / CSV / TXT)
-├── report_speed.go                     # محرك إنشاء تقارير فحص السرعة الرسمية (PDF / HTML) بالشعار
-├── report_theme.go                     # الألوان والشعار المشتركة بين تقارير HTML
 ├── updater.go / updater_windows.go     # نظام التحديث التلقائي الآمن والتحقق ببصمة SHA-256
 ├── internal/
 │   ├── mtr/                            # محرك فحص ICMPv4، وتصفية القفزات الصامتة، وذاكرة Geo/ASN

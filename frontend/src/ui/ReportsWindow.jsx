@@ -1,14 +1,13 @@
 import React, { useEffect, useRef } from "react";
 import { MIN_SAMPLES } from "../lib/constants.js";
-import { metricGuide } from "../lib/metrics.js";
-import { buildBrowserDetailedReport, evaluateReadinessFront } from "../lib/reports.js";
-import { BAD, destinationOf, GOOD, NONE, samplesOf, WARN } from "../lib/verdict.js";
+import { isolate, metricGuide } from "../lib/metrics.js";
+import { buildTextSummary, evaluateReadinessFront } from "../lib/reports.js";
+import { BAD, destinationOf, GOOD, samplesOf, WARN } from "../lib/verdict.js";
+import { ReportTheme } from "./parts.jsx";
 import StatusShape from "./StatusShape.jsx";
 
-const LEVELS = { emerald: GOOD, sky: GOOD, amber: WARN, red: BAD, slate: NONE };
-
 /** Saving and copying reports, what the connection suits, and what each reading means. */
-export default function ReportsWindow({ t, lang, snapshot, health, version, exports, alert, onClose }) {
+export default function ReportsWindow({ t, lang, settings, snapshot, version, exports, alert, onClose }) {
   const closeButton = useRef(null);
   const hops = snapshot?.hops || [];
   const ready = samplesOf(hops) >= MIN_SAMPLES;
@@ -52,10 +51,14 @@ export default function ReportsWindow({ t, lang, snapshot, health, version, expo
                 </div>
               ))}
             </div>
+            <div className="report-theme">
+              <h3>{t.reportTheme}</h3>
+              <ReportTheme t={t} settings={settings} />
+            </div>
             {hops.length ? (
               <details className="preview">
                 <summary>{t.previewSummary}</summary>
-                <pre tabIndex={0}>{buildBrowserDetailedReport(snapshot, lang, health, version)}</pre>
+                <pre tabIndex={0}>{buildTextSummary(snapshot, lang, version)}</pre>
               </details>
             ) : (
               <p className="mute">{t.exportNeedsData}</p>
@@ -72,10 +75,10 @@ export default function ReportsWindow({ t, lang, snapshot, health, version, expo
                   [t.useStreaming, uses.streaming],
                 ].map(([name, use]) => (
                   <li key={name}>
-                    <StatusShape level={LEVELS[use.tone]} />
+                    <StatusShape level={use.level} />
                     <div>
                       <strong>{name}</strong> {use.badge}
-                      <p className="mute">{use.desc}</p>
+                      <p className="mute">{isolate(use.desc)}</p>
                     </div>
                   </li>
                 ))}

@@ -1455,6 +1455,17 @@ kbd {
   margin-top: 5px;
   font-size: 13px;
 }
+.report-theme {
+  margin: 18px 0 10px;
+}
+.report-theme h3 {
+  margin: 0 0 8px;
+  font-size: inherit;
+}
+.report-theme p {
+  margin-top: 6px;
+  font-size: 13px;
+}
 .preview summary {
   padding: 8px 0;
   cursor: pointer;

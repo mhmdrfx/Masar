@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { REPORT_THEME_CHOICES } from "../lib/themes.js";
 import StatusShape from "./StatusShape.jsx";
 
 /**
@@ -46,6 +47,21 @@ export function Segment({ label, value, options, onPick, disabled, mono }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The theme reports open with, apart from the app's own theme. */
+export function ReportTheme({ t, settings }) {
+  return (
+    <>
+      <Segment
+        label={t.reportTheme}
+        value={settings.reportTheme}
+        onPick={settings.setReportTheme}
+        options={REPORT_THEME_CHOICES.map((v) => [v, v === "app" ? t.likeApp : t[v]])}
+      />
+      <p className="mute">{t.reportThemeHint}</p>
+    </>
   );
 }
 

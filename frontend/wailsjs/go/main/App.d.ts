@@ -6,19 +6,7 @@ import {nettools} from '../models';
 
 export function CheckForUpdates():Promise<main.UpdateInfo>;
 
-export function CopySupportSummary():Promise<string>;
-
-export function CopySupportSummaryWithLang(arg1:string):Promise<string>;
-
 export function DownloadAndInstallUpdate():Promise<void>;
-
-export function ExportReport(arg1:string):Promise<string>;
-
-export function ExportReportWithLang(arg1:string,arg2:string):Promise<string>;
-
-export function ExportSpeedReport(arg1:string):Promise<string>;
-
-export function FormatSpeedHTMLReport(arg1:string):Promise<string>;
 
 export function GetAppVersion():Promise<string>;
 
@@ -45,6 +33,8 @@ export function RunPortScanSpec(arg1:string,arg2:string):Promise<nettools.PortSc
 export function RunSpeedBenchmark():Promise<nettools.SpeedSnapshot>;
 
 export function RunTLSInspect(arg1:string,arg2:number):Promise<nettools.TLSCertReport>;
+
+export function SaveReport(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function StartSpeedBenchmark():Promise<void>;
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -369,134 +370,43 @@ func (a *App) IsSpeedRunning() bool {
 	return a.speedActive
 }
 
-// CopySupportSummary formats the latest MTR telemetry into a detailed diagnostic report
-// and copies it directly to the system clipboard for ISP/IT support tickets.
-func (a *App) CopySupportSummary() (string, error) {
-	return a.CopySupportSummaryWithLang("en")
-}
+// SaveReport asks where to save a report the interface built, then writes it.
+// It returns the chosen path, or "" when the user closes the dialog.
+func (a *App) SaveReport(name string, content string, lang string) (string, error) {
+	// Only the file name is used, so a target can never steer the report to another folder.
+	name = filepath.Base(name)
+	ext := strings.ToLower(filepath.Ext(name))
+	isAr := lang == "ar"
 
-// CopySupportSummaryWithLang formats the latest MTR telemetry in the requested UI language ("ar" or "en")
-// with full segment evaluation and metric explanations, copying it to the system clipboard.
-func (a *App) CopySupportSummaryWithLang(lang string) (string, error) {
-	a.mu.Lock()
-	snap := a.lastSnapshot
-	a.mu.Unlock()
-
-	isAr := strings.HasPrefix(strings.ToLower(strings.TrimSpace(lang)), "ar")
-	if len(snap.Hops) == 0 {
-		if isAr {
-			return "", errors.New("لا توجد بيانات فحص مسار حالياً — اضغط على «بدء الفحص» أولاً لاستخراج القراءات")
-		}
-		return "", errors.New("no trace telemetry available yet — start a trace first")
-	}
-
-	summary := BuildDetailedSupportReport(snap, lang)
-	if a.ctx != nil {
-		_ = runtime.ClipboardSetText(a.ctx, summary)
-	}
-	return summary, nil
-}
-
-// ExportReport opens a native Save File Dialog and exports the current trace in "html" (Official Printable PDF/HTML Report), "json", or "csv" format.
-func (a *App) ExportReport(format string) (string, error) {
-	raw := strings.TrimSpace(format)
-	lang := "en"
-	if strings.Contains(raw, ":") {
-		parts := strings.SplitN(raw, ":", 2)
-		raw = parts[0]
-		lang = parts[1]
-	}
-	return a.ExportReportWithLang(raw, lang)
-}
-
-// ExportReportWithLang opens a localized Save File Dialog and exports a comprehensive report
-// ("html", "json", or "csv") containing live extracted telemetry and a full metric reference guide.
-func (a *App) ExportReportWithLang(format string, lang string) (string, error) {
-	a.mu.Lock()
-	snap := a.lastSnapshot
-	a.mu.Unlock()
-
-	isAr := strings.HasPrefix(strings.ToLower(strings.TrimSpace(lang)), "ar")
-	if len(snap.Hops) == 0 {
-		if isAr {
-			return "", errors.New("لا توجد بيانات فحص مسار حالياً — اضغط على «بدء الفحص» أولاً لاستخراج التقرير")
-		}
-		return "", errors.New("no trace telemetry available yet — start a trace first")
-	}
-
-	ext := strings.ToLower(strings.TrimSpace(format))
-	if ext != "json" && ext != "csv" && ext != "html" {
-		ext = "html"
-	}
-
-	timestamp := time.Now().Format("20060102-150405")
-	safeTarget := strings.NewReplacer(":", "_", "/", "_", "\\", "_", " ", "_").Replace(snap.Target)
-	defaultName := fmt.Sprintf("masar-report-%s-%s.%s", safeTarget, timestamp, ext)
-
-	var content []byte
-	var filterDisplay, filterPattern string
-
-	switch ext {
-	case "json":
-		if isAr {
-			filterDisplay = "ملف بيانات مفصل JSON (*.json)"
-		} else {
-			filterDisplay = "Detailed JSON Telemetry (*.json)"
-		}
-		filterPattern = "*.json"
-		b, err := BuildDetailedJSONReport(snap, lang)
-		if err != nil {
-			return "", err
-		}
-		content = b
-
-	case "csv":
-		if isAr {
-			filterDisplay = "جدول بيانات إكسل مفصل CSV (*.csv)"
-		} else {
-			filterDisplay = "Detailed CSV Spreadsheet (*.csv)"
-		}
-		filterPattern = "*.csv"
-		content = []byte(BuildDetailedCSVReport(snap, lang))
-
-	default:
-		if isAr {
-			filterDisplay = "تقرير رسمي قابل للطباعة والـ PDF (*.html)"
-		} else {
-			filterDisplay = "Official Printable PDF / HTML Report (*.html)"
-		}
-		filterPattern = "*.html"
-		content = []byte(BuildDetailedHTMLReport(snap, lang))
-	}
-
-	if a.ctx == nil {
-		return string(content), nil
-	}
-
-	dialogTitle := "Export Masar Diagnostic Report"
+	title := "Save the report"
+	kinds := map[string]string{".html": "Report (*.html)", ".csv": "CSV table (*.csv)", ".json": "JSON data (*.json)"}
 	if isAr {
-		dialogTitle = "تصدير التقرير التشخيصي الرسمي — مسار Masar"
+		title = "حفظ التقرير"
+		kinds = map[string]string{".html": "تقرير (*.html)", ".csv": "جدول CSV (*.csv)", ".json": "بيانات JSON (*.json)"}
+	}
+	kind, ok := kinds[ext]
+	if !ok {
+		return "", fmt.Errorf("unknown report format: %q", ext)
+	}
+	if content == "" {
+		return "", errors.New("the report is empty")
+	}
+	if a.ctx == nil {
+		return "", errors.New("the window is not ready")
 	}
 
-	savePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           dialogTitle,
-		DefaultFilename: defaultName,
-		Filters: []runtime.FileFilter{
-			{DisplayName: filterDisplay, Pattern: filterPattern},
-		},
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           title,
+		DefaultFilename: name,
+		Filters:         []runtime.FileFilter{{DisplayName: kind, Pattern: "*" + ext}},
 	})
-	if err != nil {
+	if err != nil || path == "" {
 		return "", err
 	}
-	if savePath == "" {
-		return "", nil
-	}
-
-	if err := os.WriteFile(savePath, content, 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		return "", fmt.Errorf("failed to write report: %w", err)
 	}
-
-	return savePath, nil
+	return path, nil
 }
 
 // RunDNSLookup resolves DNS records for a domain or reverse PTR for an IP.
@@ -527,72 +437,4 @@ func (a *App) RunTLSInspect(host string, port int) (nettools.TLSCertReport, erro
 // RunSpeedBenchmark runs a one-shot speed benchmark for backward compatibility.
 func (a *App) RunSpeedBenchmark() (nettools.SpeedReport, error) {
 	return nettools.RunSpeedBenchmark()
-}
-
-// ExportSpeedReport opens a native Save File Dialog and exports the Speed Benchmark result
-// as an official, print-ready HTML/PDF report.
-func (a *App) ExportSpeedReport(lang string) (string, error) {
-	a.speedMu.Lock()
-	snap := a.lastSpeedSnap
-	a.speedMu.Unlock()
-
-	isAr := strings.HasPrefix(strings.ToLower(strings.TrimSpace(lang)), "ar")
-	content := []byte(BuildSpeedHTMLReport(snap, lang))
-
-	if a.ctx == nil {
-		return string(content), nil
-	}
-
-	timestamp := time.Now().Format("20060102-150405")
-	defaultName := fmt.Sprintf("masar-speed-report-%s.html", timestamp)
-
-	dialogTitle := "Export Masar Speed Benchmark Report (PDF/HTML)"
-	filterDisplay := "Official Printable PDF / HTML Report (*.html)"
-	if isAr {
-		dialogTitle = "تصدير تقرير فحص السرعة الرسمي — مسار (PDF / HTML)"
-		filterDisplay = "تقرير فحص السرعة القابل للطباعة والـ PDF (*.html)"
-	}
-
-	savePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           dialogTitle,
-		DefaultFilename: defaultName,
-		Filters: []runtime.FileFilter{
-			{DisplayName: filterDisplay, Pattern: "*.html"},
-		},
-	})
-	if err != nil {
-		return "", err
-	}
-	if savePath == "" {
-		return "", nil
-	}
-
-	if err := os.WriteFile(savePath, content, 0o600); err != nil {
-		return "", fmt.Errorf("failed to write speed report: %w", err)
-	}
-
-	return savePath, nil
-}
-
-// FormatSpeedHTMLReport returns the standalone printable HTML report string for web/preview usage.
-func (a *App) FormatSpeedHTMLReport(lang string) string {
-	a.speedMu.Lock()
-	snap := a.lastSpeedSnap
-	a.speedMu.Unlock()
-	return BuildSpeedHTMLReport(snap, lang)
-}
-
-// FormatSupportReport builds an aligned plain-text diagnostic report from a TraceSnapshot.
-func FormatSupportReport(snap mtr.TraceSnapshot) string {
-	return BuildDetailedSupportReport(snap, "en")
-}
-
-// FormatCSVReport exports the hop telemetry and metric reference guide as a CSV table.
-func FormatCSVReport(snap mtr.TraceSnapshot) string {
-	return BuildDetailedCSVReport(snap, "en")
-}
-
-// FormatHTMLReport builds a self-contained, print-ready Official ISP Diagnostic Report (HTML/PDF).
-func FormatHTMLReport(snap mtr.TraceSnapshot) string {
-	return BuildDetailedHTMLReport(snap, "en")
 }

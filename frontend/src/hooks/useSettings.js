@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { queryParam, readSetting, runtime, saveSetting } from "../lib/backend.js";
 import { playStartupChime } from "../lib/chime.js";
-import { hexToRgb, normalizeTheme, THEMES } from "../lib/themes.js";
+import { hexToRgb, normalizeReportTheme, normalizeTheme, THEMES } from "../lib/themes.js";
 
 const ZOOM_MIN = 0.8;
 const ZOOM_MAX = 1.5;
@@ -16,6 +16,7 @@ export function useSettings() {
     return readSetting("masar_lang") === "en" ? "en" : "ar";
   });
   const [theme, setTheme] = useState(() => normalizeTheme(queryParam("theme") || readSetting("masar_theme")));
+  const [reportTheme, setReportTheme] = useState(() => normalizeReportTheme(readSetting("masar_report_theme")));
   const [systemDark, setSystemDark] = useState(() => darkQuery()?.matches ?? true);
   const [zoom, setZoom] = useState(() => {
     const saved = parseFloat(readSetting("masar_ui_scale"));
@@ -108,6 +109,8 @@ export function useSettings() {
     lang,
     theme,
     resolvedTheme,
+    reportTheme,
+    reportThemeNow: reportTheme === "app" ? resolvedTheme : reportTheme,
     zoom,
     compact,
     sound,
@@ -118,6 +121,10 @@ export function useSettings() {
     setTheme: useCallback((v) => {
       setTheme(v);
       saveSetting("masar_theme", v);
+    }, []),
+    setReportTheme: useCallback((v) => {
+      setReportTheme(v);
+      saveSetting("masar_report_theme", v);
     }, []),
     setCompact: pickCompact,
     flipCompact,

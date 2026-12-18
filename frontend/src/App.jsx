@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { queryParam } from "./lib/backend.js";
 import { playStartupChime } from "./lib/chime.js";
-import { localizeErrorMessage, localizeHealth } from "./lib/localize.js";
+import { localizeErrorMessage } from "./lib/localize.js";
 import { STRINGS } from "./lib/strings.js";
 import { useAppVersion } from "./lib/updates.js";
 import { useExports } from "./hooks/useExports.js";
@@ -43,7 +43,7 @@ export default function App() {
   const speed = useSpeed({ active: screen === "speed", onError });
   const dns = useDns({ onError });
   const ports = usePorts({ onError });
-  const exports = useExports({ lang, snapshot: trace.snapshot, speedSnap: speed.snap, version, onError });
+  const exports = useExports({ lang, reportTheme: settings.reportThemeNow, snapshot: trace.snapshot, speedSnap: speed.snap, version, onError });
   const { notice } = exports;
 
   const go = (next) => {
@@ -103,8 +103,8 @@ export default function App() {
         <ReportsWindow
           t={t}
           lang={lang}
+          settings={settings}
           snapshot={trace.snapshot}
-          health={localizeHealth(trace.snapshot?.health, trace.snapshot?.hops || [], lang)}
           version={version}
           exports={exports}
           alert={alert}

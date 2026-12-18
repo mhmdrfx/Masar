@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, copyText, downloadBlob, errorText } from "../lib/backend.js";
-import { localizeHealth } from "../lib/localize.js";
-import { buildBrowserSpeedReport } from "../lib/speedReport.js";
+import { buildCsvReport, buildJsonReport, buildPathReport, buildTextSummary } from "../lib/reports.js";
+import { buildSpeedReport } from "../lib/speedReport.js";
 import { speedVerdict } from "../lib/verdict.js";
-import { buildBrowserCSVReport, buildBrowserDetailedReport, buildBrowserHTMLReport } from "../lib/reports.js";
 
 const NOTICE_MS = 6500;
 
@@ -14,7 +13,7 @@ const MIME = {
 };
 
 /** Copying and saving reports. `notice` is { text, path } while a confirmation is showing. */
-export function useExports({ lang, snapshot, speedSnap, version, onError }) {
+export function useExports({ lang, reportTheme, snapshot, speedSnap, version, onError }) {
   const ar = lang === "ar";
   const [notice, setNotice] = useState(null);
   const [copied, setCopied] = useState("");
@@ -51,46 +50,39 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
     }
   };
 
-  const printHint = ar ? "افتح الملف واختر الطباعة لحفظه PDF." : "Open it and print to save as PDF.";
+  // Saves through the Windows dialog, or as a download in the browser preview.
+  const save = async (kind, target, format, content) => {
+    const when = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(/\D/g, "");
+    const name = [kind, target.replace(/[^\w.-]+/g, "_"), when].filter(Boolean).join("-") + `.${format}`;
+    const app = api();
+    let path = name;
+    if (app) path = await app.SaveReport(name, content, lang);
+    else downloadBlob(content, MIME[format], name);
+    if (!path) return; // the user closed the save dialog
+    const hint = ar ? "افتح الملف في المتصفح لطباعته أو حفظه PDF. " : "Open it in a browser to print it or save it as PDF. ";
+    show((format === "html" ? hint : "") + (ar ? "حُفظ التقرير في:" : "Report saved to:"), path);
+  };
 
   const copySummary = () =>
     guard(async () => {
-      const app = api();
-      let text;
-      if (app?.CopySupportSummaryWithLang) text = await app.CopySupportSummaryWithLang(lang);
-      else if (app) text = await app.CopySupportSummary();
-      else {
-        text = buildBrowserDetailedReport(snapshot, lang, localizeHealth(snapshot.health, snapshot.hops, lang), version);
-        await copyText(text);
-      }
-      if (!text) return;
+      await copyText(buildTextSummary(snapshot, lang, version));
       flashCopied("path");
       show(ar ? "نُسخ الملخص. الصقه في المحادثة أو تذكرة الدعم." : "Summary copied. Paste it into a chat or support ticket.");
     });
 
   const exportReport = (format) =>
-    guard(async () => {
-      const app = api();
-      const savedText = ar ? "حُفظ التقرير في:" : "Report saved to:";
-      if (app?.ExportReport) {
-        const path = app.ExportReportWithLang
-          ? await app.ExportReportWithLang(format, lang)
-          : await app.ExportReport(`${format}:${lang}`);
-        if (!path) return; // the user closed the save dialog
-        show(format === "html" ? `${printHint} ${savedText}` : savedText, path);
-        return;
-      }
-      const health = localizeHealth(snapshot.health, snapshot.hops, lang);
-      const content =
+    guard(() =>
+      save(
+        "masar-route",
+        snapshot.target || "",
+        format,
         format === "json"
-          ? JSON.stringify(snapshot, null, 2)
+          ? buildJsonReport(snapshot, version)
           : format === "csv"
-          ? buildBrowserCSVReport(snapshot)
-          : buildBrowserHTMLReport(snapshot, lang, health, version);
-      const name = `masar-report-${snapshot.target}.${format}`;
-      downloadBlob(content, MIME[format], name);
-      show(ar ? "نُزّل التقرير:" : "Report downloaded:", name);
-    });
+          ? buildCsvReport(snapshot, lang, version)
+          : buildPathReport(snapshot, lang, version, reportTheme)
+      )
+    );
 
   const copySpeed = () =>
     guard(async () => {
@@ -126,15 +118,7 @@ export function useExports({ lang, snapshot, speedSnap, version, onError }) {
     guard(async () => {
       setSavingSpeed(true);
       try {
-        const app = api();
-        if (app?.ExportSpeedReport) {
-          const path = await app.ExportSpeedReport(lang);
-          if (path) show(`${printHint} ${ar ? "حُفظ التقرير في:" : "Report saved to:"}`, path);
-          return;
-        }
-        const name = `masar-speed-report-${new Date().toISOString().slice(0, 10)}.html`;
-        downloadBlob(buildBrowserSpeedReport(speedSnap, lang, version), MIME.html, name);
-        show(ar ? "نُزّل التقرير:" : "Report downloaded:", name);
+        await save("masar-speed", "", "html", buildSpeedReport(speedSnap, lang, version, reportTheme));
       } finally {
         setSavingSpeed(false);
       }

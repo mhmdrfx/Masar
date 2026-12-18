@@ -37,6 +37,9 @@ jobs:
           npm --prefix frontend ci
           npm --prefix frontend run build
 
+      - name: Run frontend tests
+        run: npm --prefix frontend test
+
       - name: Run Go static analysis (go vet)
         run: go vet ./...
 
