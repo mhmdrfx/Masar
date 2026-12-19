@@ -1,47 +1,29 @@
-# نشر برنامج Masar على متجر Windows Package Manager (winget)
+# Masar in winget
 
-بمجرد قبول الحزمة في مستودع winget الرسمي التابع لمايكروسوفت (`microsoft/winget-pkgs`)، سيتمكن أي مستخدم ويندوز من تثبيت وتحديث البرنامج مباشرة من موجه الأوامر (CMD أو PowerShell) بدون الحاجة لفتح المتصفح:
+Notes for the maintainer. The package is `mhmdrfx.Masar`.
 
-```powershell
-# لتثبيت البرنامج:
-winget install mhmdrfx.Masar
+**Status:** version 1.0.0 passed Microsoft's automatic checks and waits for a moderator in [microsoft/winget-pkgs#476844](https://github.com/microsoft/winget-pkgs/pull/476844). `manifests/` holds a copy of what was submitted. Keep the v1.0.0 release on GitHub, because the package downloads its installer from there.
 
-# لتحديث البرنامج في أي وقت:
-winget upgrade mhmdrfx.Masar
-```
+## After the package is accepted
 
----
+1. Update the winget section in `README.md` and `README.ar.md`.
+2. Submit each new version in one of two ways:
+   - **Automatically:** add a repository secret named `WINGET_TOKEN`, holding a classic GitHub token with only the `public_repo` scope. The release workflow then submits every new release.
+   - **By hand:** install `Microsoft.WingetCreate` with winget, then run:
 
-## الطريقة الرسمية الأسهل للنشر (باستخدام أداة wingetcreate)
+     ```powershell
+     wingetcreate update mhmdrfx.Masar --version 1.1.0 --urls https://github.com/mhmdrfx/Masar/releases/download/v1.1.0/Masar-Setup.exe --submit
+     ```
 
-مايكروسوفت توفر أداة رسمية اسمها **wingetcreate** تقوم بفحص رابط التحميل واستخراج الهاش وإنشاء الـ Pull Request تلقائياً:
+<div dir="rtl">
 
-### الخطوة 1: تثبيت أداة wingetcreate (مرة واحدة فقط)
-افتح PowerShell وشغّل:
-```powershell
-winget install Microsoft.WingetCreate
-```
+## بالعربية
 
-### الخطوة 2: إنشاء رمز وصول (GitHub Personal Access Token)
-1. افتح صفحة [GitHub Personal Access Tokens (classic)](https://github.com/settings/tokens/new).
-2. اختر اسماً للرمز (مثلاً: `winget-submit`).
-3. حدد صلاحية **`public_repo`**.
-4. اضغط **Generate token** وانسخ الرمز الناتج.
+**الحالة:** اجتازت النسخة 1.0.0 فحوص مايكروسوفت الآلية، وهي بانتظار موافقة مشرف في [الطلب 476844](https://github.com/microsoft/winget-pkgs/pull/476844). لا تحذف إصدار 1.0.0 من GitHub، لأن الحزمة تنزّل المثبّت منه.
 
-### الخطوة 3: إرسال الحزمة للمراجعة بضغطة واحدة
-شغّل الأمر التالي وضع رمز الـ Token عند طلبه:
-```powershell
-wingetcreate submit https://github.com/mhmdrfx/masar/releases/download/v1.0.0/Masar-Setup.exe --token <YOUR_GITHUB_TOKEN>
-```
+**بعد القبول:** حدّث قسم winget في ملفي README، ثم أرسل كل إصدار جديد بإحدى الطريقتين:
 
-ستقوم الأداة تلقائياً بإنشاء فرع (Fork) وتقديم طلب دمج (Pull Request) رسمي إلى `microsoft/winget-pkgs`. تقوم بوتات مايكروسوفت بفحص الملف وتثبيته في بيئة افتراضية للتأكد من خلوه من أي مشاكل، وتتم الموافقة عليه ونشره عادة خلال 24 إلى 48 ساعة.
+- **تلقائيًا:** أضف إلى المستودع سرًا باسم `WINGET_TOKEN` فيه رمز GitHub من النوع classic بصلاحية `public_repo` فقط.
+- **يدويًا:** استخدم أمر `wingetcreate update` الموجود أعلاه.
 
----
-
-## ملفات المانيفست الجاهزة (Manifests)
-
-تم تجهيز جميع ملفات المانيفست المعتمدة وفقاً لمعيار مايكروسوفت `v1.6.0` داخل المجلد:
-`winget/manifests/m/mhmdrfx/Masar/1.0.0/`
-- `mhmdrfx.Masar.yaml`: ملف تعريف الإصدار
-- `mhmdrfx.Masar.installer.yaml`: معرّف المثبت وهاش التشفير (SHA-256) ومفاتيح السجل
-- `mhmdrfx.Masar.locale.en-US.yaml`: بيانات المطور والوصف والوسوم ورابط الترخيص
+</div>

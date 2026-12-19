@@ -1,52 +1,51 @@
-name: 🐛 Bug Report / الإبلاغ عن مشكلة
-description: Report a bug, crash, or diagnostic discrepancy in Masar / الإبلاغ عن خطأ أو مشكلة في أداة مسار
-title: "[Bug]: "
+name: Bug report / الإبلاغ عن خطأ
+description: Something in Masar does not work as it should / شيء في مسار لا يعمل كما يجب
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for helping improve **Masar (مسار)**! Please fill out the details below in English or Arabic.
-        شكراً لمساهمتك في تطوير **مسار**! يرجى تعبئة التفاصيل التالية بالعربية أو الإنجليزية.
+        Write in English or Arabic. Remove addresses you do not want to share from screenshots and reports.
+
+        اكتب بالعربية أو الإنجليزية. احذف من الصور والتقارير أي عناوين لا تريد مشاركتها.
 
   - type: input
     id: version
     attributes:
-      label: Masar Version / رقم الإصدار
-      description: Which version of Masar are you running? / ما هو إصدار مسار الذي تستخدمه؟
-      placeholder: "v1.1.0"
-      value: "v1.1.0"
+      label: Version / الإصدار
+      description: Settings, under About / من الإعدادات، تحت «عن البرنامج»
+      placeholder: "1.1.0"
     validations:
       required: true
 
   - type: dropdown
     id: module
     attributes:
-      label: Affected Module / القسم المتأثر
+      label: Where / أين
       options:
-        - Visual MTR & Route Tracer (تتبع المسار البصري)
-        - Speed Benchmark & Bufferbloat (فحص السرعة و Bufferbloat)
-        - DNS & DoH/DNSSEC Inspector (فحص الـ DNS المشفر)
-        - TCP Port & TLS Scanner (فحص المنافذ وشهادات الأمان)
-        - PDF / CSV / JSON Report Export (تصدير التقارير)
-        - Installer / Self-Updater (المثبّت أو التحديث التلقائي)
-        - UI / Arabic-English Layout (الواجهة أو التصميم)
+        - Trace route / فحص المسار
+        - Speed test / قياس السرعة
+        - DNS records / سجلات DNS
+        - Ports and certificate / المنافذ والشهادة
+        - Reports / التقارير
+        - Install or update / التثبيت أو التحديث
+        - Interface or language / الواجهة أو اللغة
+        - Other / غير ذلك
     validations:
       required: true
 
   - type: textarea
     id: description
     attributes:
-      label: What happened? / وصف المشكلة
-      description: Clearly describe the issue and steps to reproduce it. / اشرح المشكلة والخطوات التي أدت لظهورها.
-      placeholder: "1. Go to...\n2. Click on...\n3. Observe..."
+      label: What happened, and what did you expect? / ماذا حدث، وماذا توقعت؟
+      description: List the steps that lead to it. A screenshot helps. / اذكر الخطوات التي تُظهر المشكلة. والصورة تساعد.
     validations:
       required: true
 
-  - type: textarea
+  - type: input
     id: environment
     attributes:
-      label: Windows Version & Connection Type / نسخة ويندوز ونوع الاتصال
-      placeholder: "Windows 11 23H2 (x64) — Fiber / Ethernet / Wi-Fi"
+      label: Windows version and connection / نسخة ويندوز ونوع الاتصال
+      placeholder: "Windows 11 24H2, Wi-Fi"
     validations:
       required: false
