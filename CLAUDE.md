@@ -8,7 +8,7 @@ Arabic (default, right to left) and English.
 - Go 1.26, Wails **v2.17.1**, React **18**, Vite **5**, Node 22 or later. `go.mod` and `frontend/package.json` are the source of truth.
 - Wails v3 and React 19 have different APIs. Do not use their documentation or examples.
 - When you need library documentation, use Context7 if it is available and name the version (for example "Wails v2").
-- The app version is `productVersion` in `wails.json`. Also update `frontend/package.json` and its lock file, the fallback in `App.jsx`, `build/windows/wails.exe.manifest`, the README badge, `SECURITY.md` and the bug report form.
+- The app version is `productVersion` in `wails.json`. Also update `frontend/package.json` and its lock file, the fallback in `App.jsx`, `build/windows/wails.exe.manifest`, the README badge, `SECURITY.md` (also the supported versions) and the bug report form. `version_test.go` checks that they agree.
 
 ## Commands
 
