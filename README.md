@@ -209,7 +209,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details
 
 ## 🧭 نظرة عامة
 
-**مسار (<bdi>Masar</bdi>)** هو تطبيق مكتبي احترافي خفيف وعالي الدقة لتشخيص الشبكات، وتتبع المسار البصري، وقياس سرعة الإنترنت، صُمّم وطُوّر خصيصاً لنظام **<bdi>Windows 10 / 11 (x64)</bdi>** بلغة **<bdi>Go</bdi>** وإطار **<bdi>Wails v2</bdi>**. يجمع البرنامج بين سرعة الأداء الأصلي على مستوى النظام وواجهة رسومية حديثة تغنيك تماماً عن أدوات سطر الأوامر التقليدية المتفرقة مثل `<bdi>ping</bdi>` و `<bdi>tracert</bdi>` و `<bdi>nslookup</bdi>`.
+**مسار (<bdi>Masar</bdi>)** هو تطبيق مكتبي احترافي خفيف وعالي الدقة لتشخيص الشبكات، وتتبع المسار البصري، وقياس سرعة الإنترنت، صُمّم وطُوّر خصيصاً لنظام **<bdi>Windows 10 / 11 (x64)</bdi>** بلغة **<bdi>Go</bdi>** وإطار **<bdi>Wails v2</bdi>**. يجمع البرنامج بين سرعة الأداء الأصلي على مستوى النظام وواجهة رسومية حديثة تغنيك تماماً عن أدوات سطر الأوامر التقليدية المتفرقة مثل <bdi>`ping`</bdi> و <bdi>`tracert`</bdi> و <bdi>`nslookup`</bdi>.
 
 سواء كنت تبحث عن سبب ارتفاع البينغ في الألعاب التنافسية، أو تريد التمييز بين الفقدان الحقيقي للحزم وتجاهل الراوترات الوسيطة، أو قياس السعة الحقيقية لخط الألياف والـ <bdi>5G</bdi> واستخراج تقرير <bdi>PDF</bdi> رسمي لتقديمه لمزود الخدمة، فإن **مسار** يمنحك قراءة هندسية فورية ودقيقة.
 
@@ -278,9 +278,9 @@ winget upgrade mhmdrfx.Masar
 
 ### المتطلبات الأساسية
 - **<bdi>Go</bdi>** إصدار `1.26+`
-- **<bdi>Node.js</bdi>** إصدار `22+` مع `<bdi>npm</bdi>`
-- **<bdi>Wails CLI</bdi>** إصدار `v2.17.1` (نفس إصدار `go.mod`) عبر الأمر: `<bdi>go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1</bdi>`
-- **<bdi>NSIS</bdi>** إصدار `3.x` (مطلوب فقط عند بناء ملف التثبيت `<bdi>Masar-Setup.exe</bdi>`)
+- **<bdi>Node.js</bdi>** إصدار `22+` مع <bdi>`npm`</bdi>
+- **<bdi>Wails CLI</bdi>** إصدار `v2.17.1` (نفس إصدار `go.mod`) عبر الأمر: <bdi>`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1`</bdi>
+- **<bdi>NSIS</bdi>** إصدار `3.x` (مطلوب فقط عند بناء ملف التثبيت <bdi>`Masar-Setup.exe`</bdi>)
 
 ### أوامر البناء والتشغيل
 
@@ -333,7 +333,7 @@ masar/
 ### سياسة التوقيع الرقمي (<bdi>Code Signing</bdi>)
 توقيع الكود المجاني مقدم من [<bdi>SignPath.io</bdi>](https://about.signpath.io) والشهادة من [<bdi>SignPath Foundation</bdi>](https://signpath.org).
 * **المساهمون والمراجعون والمعتمدون:** [<bdi>@mhmdrfx</bdi>](https://github.com/mhmdrfx)
-* تُبنى جميع ملفات الإصدار الرسمية (<bdi>Masar-Setup.exe</bdi>) حصرياً عبر مسار النشر المؤتمت على GitHub Actions ([`<bdi>release.yml</bdi>`](.github/workflows/release.yml)) من هذا المستودع العام.
+* تُبنى جميع ملفات الإصدار الرسمية (<bdi>Masar-Setup.exe</bdi>) حصرياً عبر مسار النشر المؤتمت على GitHub Actions ([<bdi>`release.yml`</bdi>](.github/workflows/release.yml)) من هذا المستودع العام.
 
 ### سياسة الخصوصية (<bdi>Privacy Policy</bdi>)
 ليس لبرنامج **مسار** خوادم خاصة به، ولا يجمع أي بيانات عنك. ولا يتصل بالإنترنت إلا للأغراض التالية. وكما في أي اتصال، ترى الخدمات التي يتصل بها عنوان <bdi>IP</bdi> الخاص بك.
