@@ -23,14 +23,14 @@ for (const size of ${JSON.stringify([...ICO_SIZES, PNG_SIZE])}) {
   c.width = c.height = size;
   const g = c.getContext("2d");
   g.scale(size / 100, size / 100);
-  // Small sizes use the whole square and a larger wave so it stays readable.
+  // Small sizes use the whole square and a slightly larger wave so it stays readable.
   const small = size <= 48;
   const inset = small ? 0 : 2;
   g.fillStyle = "${TILE}";
   g.beginPath();
   g.roundRect(inset, inset, 100 - inset * 2, 100 - inset * 2, small ? 20 : 23);
   g.fill();
-  const k = small ? 1.28 : 1.08;
+  const k = small ? 1.06 : 0.92;
   g.translate(50, 50);
   g.scale(k, k);
   g.translate(-50, -48);
