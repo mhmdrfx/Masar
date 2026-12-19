@@ -14,7 +14,7 @@
 [![Latest Release](https://img.shields.io/badge/Release-v1.1.0-ef4444?style=for-the-badge&logo=github)](https://github.com/mhmdrfx/Masar/releases/latest)
 [![CI Status](https://img.shields.io/github/actions/workflow/status/mhmdrfx/Masar/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/mhmdrfx/Masar/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0284c7?style=for-the-badge&logo=windows)](https://github.com/mhmdrfx/Masar/releases/latest)
-[![Built With](https://img.shields.io/badge/Built%20With-Go%201.23%20%2B%20Wails%20v2-00ADD8?style=for-the-badge&logo=go)](https://wails.io)
+[![Built With](https://img.shields.io/badge/Built%20With-Go%201.26%20%2B%20Wails%20v2-00ADD8?style=for-the-badge&logo=go)](https://wails.io)
 [![License](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
 
 <p align="center">
@@ -114,9 +114,9 @@ winget upgrade mhmdrfx.Masar
 ## 🛠️ Building from Source
 
 ### Prerequisites
-- **Go** `1.23+`
-- **Node.js** `20+` & `npm`
-- **Wails CLI** `v2.11+` (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
+- **Go** `1.26+`
+- **Node.js** `22+` & `npm`
+- **Wails CLI** `v2.17.1`, the version in `go.mod` (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1`)
 - **NSIS** `3.x` (required only when building `Masar-Setup.exe`)
 
 ### Build Commands
@@ -177,7 +177,7 @@ Every official release binary (`Masar-Setup.exe`) is built exclusively from this
 
 ### Privacy Policy
 Masar will **not** transfer any information to networked systems unless explicitly initiated by the user:
-- **Route Tracing (MTR):** Sends ICMP probes solely to the user-entered host and resolves public hop Geo-IP/ASN metadata via `ip-api.com`.
+- **Route Tracing (MTR):** Sends ICMP probes solely to the user-entered host and resolves public hop Geo-IP/ASN metadata via `ipwho.is` and Team Cymru DNS.
 - **Speed Benchmark:** Measures throughput against `speed.cloudflare.com` and latency against public DNS edges (Cloudflare, Google, Quad9, OpenDNS).
 - **DNS Inspector & Port Scanner:** Queries only the selected resolvers and user-specified targets.
 - **Updates:** Verifies official GitHub releases using SHA-256 checksums with full user control.
@@ -272,9 +272,9 @@ winget upgrade mhmdrfx.Masar
 ## 🛠️ البناء من المصدر (للمطورين)
 
 ### المتطلبات الأساسية
-- **<bdi>Go</bdi>** إصدار `1.23+`
-- **<bdi>Node.js</bdi>** إصدار `20+` مع `<bdi>npm</bdi>`
-- **<bdi>Wails CLI</bdi>** إصدار `v2.11+` عبر الأمر: `<bdi>go install github.com/wailsapp/wails/v2/cmd/wails@latest</bdi>`
+- **<bdi>Go</bdi>** إصدار `1.26+`
+- **<bdi>Node.js</bdi>** إصدار `22+` مع `<bdi>npm</bdi>`
+- **<bdi>Wails CLI</bdi>** إصدار `v2.17.1` (نفس إصدار `go.mod`) عبر الأمر: `<bdi>go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1</bdi>`
 - **<bdi>NSIS</bdi>** إصدار `3.x` (مطلوب فقط عند بناء ملف التثبيت `<bdi>Masar-Setup.exe</bdi>`)
 
 ### أوامر البناء والتشغيل
@@ -332,7 +332,7 @@ masar/
 
 ### سياسة الخصوصية (<bdi>Privacy Policy</bdi>)
 برنامج **مسار** لا يرسل أو ينقل أي بيانات من جهازك إلى أي خادم خارجي إلا عند طلبك المباشر لبدء الفحص:
-* **تتبع المسار (<bdi>Visual MTR</bdi>):** يرسل حزم <bdi>ICMP</bdi> للوجهة التي تحددها فقط، ويستعلم عن الموقع الجغرافي لعناوين الشبكة العامة عبر `<bdi>ip-api.com</bdi>`.
+* **تتبع المسار (<bdi>Visual MTR</bdi>):** يرسل حزم <bdi>ICMP</bdi> للوجهة التي تحددها فقط، ويستعلم عن الموقع الجغرافي لعناوين الشبكة العامة عبر `<bdi>ipwho.is</bdi>` و<bdi>Team Cymru DNS</bdi>.
 * **فحص السرعة (<bdi>Speed Benchmark</bdi>):** يقيس سرعة التحميل والرفع عبر `<bdi>speed.cloudflare.com</bdi>` وزمن الاستجابة لخوادم <bdi>DNS</bdi> العامة المذكورة.
 * **فاحص المنافذ و <bdi>DNS</bdi>:** يتصل فقط بالخوادم والأهداف التي تُدخلها يدوياً.
 * **التحديثات:** تتحقق من وجود إصدارات جديدة عبر GitHub بموافقتك الكاملة ومع التحقق من بصمة الملف (`SHA-256`).

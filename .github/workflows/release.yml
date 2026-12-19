@@ -41,7 +41,11 @@ jobs:
           }
 
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+        shell: pwsh
+        run: |
+          # The CLI must match the library version in go.mod.
+          $version = go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$version"
 
       - name: Build frontend
         run: |
