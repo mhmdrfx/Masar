@@ -80,7 +80,7 @@ const PAGE_CSS = `
   td.num, .nowrap { white-space: nowrap; }
   tr, .whole { break-inside: avoid; }
   .spark { display: block; }
-  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12.5px; }
+  footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12.5px; }
   @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
   @media print {
     html { background: var(--sheet); }
@@ -175,7 +175,7 @@ export function reportPage({ t, lang, theme, version, title, fileTitle, landscap
   </nav>
   <main class="sheet">
     <header>${LOGO}<div><h1>${escapeHtml(title)}</h1><p class="mute small">${ltr(stamp())}</p></div></header>${body}
-    <footer><span>${escapeHtml(t.madeWith)} ${ltr(`v${version}`)}</span><span>${ltr("@mhmdrfx")}</span></footer>
+    <footer><span>${escapeHtml(t.madeWith)} ${ltr(`v${version}`)}</span></footer>
   </main>
 <script>
   const picks = document.querySelectorAll("[data-pick]");
