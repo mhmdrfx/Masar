@@ -264,124 +264,72 @@ func parseDNSWireResponse(wire []byte, qtype dnsmessage.Type, latencyMs float64)
 			return items, hdr.AuthenticData, err
 		}
 
-		typeLabel := qtypeLabel(ah.Type)
 		if qtype != ah.Type && ah.Type != dnsmessage.TypeCNAME {
-			_ = p.SkipAnswer()
+			if err := p.SkipAnswer(); err != nil {
+				return items, hdr.AuthenticData, err
+			}
 			continue
 		}
 
-		switch ah.Type {
-		case dnsmessage.TypeA:
-			r, rErr := p.AResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "A",
-					Value:     net.IP(r.A[:]).String(),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
+		value, rErr := readDNSRecordValue(&p, ah.Type)
+		if rErr != nil {
+			// A failed read does not move the parser, so step over the record.
+			if err := p.SkipAnswer(); err != nil {
+				return items, hdr.AuthenticData, err
 			}
-		case dnsmessage.TypeAAAA:
-			r, rErr := p.AAAAResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "AAAA",
-					Value:     net.IP(r.AAAA[:]).String(),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
-			}
-		case dnsmessage.TypeCNAME:
-			r, rErr := p.CNAMEResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "CNAME",
-					Value:     strings.TrimSuffix(r.CNAME.String(), "."),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
-			}
-		case dnsmessage.TypePTR:
-			r, rErr := p.PTRResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "PTR",
-					Value:     strings.TrimSuffix(r.PTR.String(), "."),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
-			}
-		case dnsmessage.TypeNS:
-			r, rErr := p.NSResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "NS",
-					Value:     strings.TrimSuffix(r.NS.String(), "."),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
-			}
-		case dnsmessage.TypeMX:
-			r, rErr := p.MXResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "MX",
-					Value:     fmt.Sprintf("%s (Pref %d)", strings.TrimSuffix(r.MX.String(), "."), r.Pref),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
-			}
-		case dnsmessage.TypeTXT:
-			r, rErr := p.TXTResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "TXT",
-					Value:     strings.Join(r.TXT, ""),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
-			}
-		case dnsmessage.TypeSOA:
-			r, rErr := p.SOAResource()
-			if rErr == nil {
-				items = append(items, DNSRecordItem{
-					Type:      "SOA",
-					Value:     fmt.Sprintf("%s %s (serial %d, refresh %ds)", strings.TrimSuffix(r.NS.String(), "."), strings.TrimSuffix(r.MBox.String(), "."), r.Serial, r.Refresh),
-					TTL:       ah.TTL,
-					LatencyMs: round1(latencyMs),
-					DNSSEC:    hdr.AuthenticData,
-				})
-			}
-		case dnsmessage.Type(257): // RFC 8659 CAA
-			r, rErr := p.UnknownResource()
-			if rErr == nil && len(r.Data) >= 2 {
-				flags := r.Data[0]
-				tagLen := int(r.Data[1])
-				if len(r.Data) >= 2+tagLen {
-					tag := string(r.Data[2 : 2+tagLen])
-					val := string(r.Data[2+tagLen:])
-					items = append(items, DNSRecordItem{
-						Type:      "CAA",
-						Value:     fmt.Sprintf("%d %s %q", flags, tag, val),
-						TTL:       ah.TTL,
-						LatencyMs: round1(latencyMs),
-						DNSSEC:    hdr.AuthenticData,
-					})
-				}
-			}
-		default:
-			_ = typeLabel
-			_ = p.SkipAnswer()
+			continue
 		}
+		items = append(items, DNSRecordItem{
+			Type:      qtypeLabel(ah.Type),
+			Value:     value,
+			TTL:       ah.TTL,
+			LatencyMs: round1(latencyMs),
+			DNSSEC:    hdr.AuthenticData,
+		})
 	}
 	return items, hdr.AuthenticData, nil
+}
+
+// readDNSRecordValue reads the current answer as text. After an error the parser is still on that answer.
+func readDNSRecordValue(p *dnsmessage.Parser, t dnsmessage.Type) (string, error) {
+	switch t {
+	case dnsmessage.TypeA:
+		r, err := p.AResource()
+		return net.IP(r.A[:]).String(), err
+	case dnsmessage.TypeAAAA:
+		r, err := p.AAAAResource()
+		return net.IP(r.AAAA[:]).String(), err
+	case dnsmessage.TypeCNAME:
+		r, err := p.CNAMEResource()
+		return strings.TrimSuffix(r.CNAME.String(), "."), err
+	case dnsmessage.TypePTR:
+		r, err := p.PTRResource()
+		return strings.TrimSuffix(r.PTR.String(), "."), err
+	case dnsmessage.TypeNS:
+		r, err := p.NSResource()
+		return strings.TrimSuffix(r.NS.String(), "."), err
+	case dnsmessage.TypeMX:
+		r, err := p.MXResource()
+		return fmt.Sprintf("%s (Pref %d)", strings.TrimSuffix(r.MX.String(), "."), r.Pref), err
+	case dnsmessage.TypeTXT:
+		r, err := p.TXTResource()
+		return strings.Join(r.TXT, ""), err
+	case dnsmessage.TypeSOA:
+		r, err := p.SOAResource()
+		return fmt.Sprintf("%s %s (serial %d, refresh %ds)", strings.TrimSuffix(r.NS.String(), "."), strings.TrimSuffix(r.MBox.String(), "."), r.Serial, r.Refresh), err
+	case dnsmessage.Type(257): // RFC 8659 CAA
+		r, err := p.UnknownResource()
+		if err != nil {
+			return "", err
+		}
+		if len(r.Data) < 2 || len(r.Data) < 2+int(r.Data[1]) {
+			return "invalid CAA record", nil
+		}
+		tagEnd := 2 + int(r.Data[1])
+		return fmt.Sprintf("%d %s %q", r.Data[0], r.Data[2:tagEnd], r.Data[tagEnd:]), nil
+	default:
+		return "", fmt.Errorf("unsupported DNS record type %d", t)
+	}
 }
 
 func qtypeLabel(t dnsmessage.Type) string {
@@ -715,6 +663,5 @@ func buildTLSCertReportFromState(host string, port int, state tls.ConnectionStat
 		}
 		rep.ChainSubjects = chain
 	}
-	// Preserve clean state output.
 	return rep
 }
