@@ -1,4 +1,4 @@
-import { LOST, MIN_SAMPLES } from "./constants.js";
+import { IDLE_PROBES, LOST, MIN_SAMPLES } from "./constants.js";
 
 // Status levels, drawn as a shape plus a colour (see ui/StatusShape.jsx).
 export const NONE = 0;
@@ -91,13 +91,27 @@ export function pathVerdict({ snapshot, running, lang }) {
     : "";
   const level = health.severity === "critical" ? BAD : health.severity === "warning" ? WARN : GOOD;
 
-  if (isSilent(dest)) {
+  if (hops.every(isSilent)) {
+    return {
+      level: BAD,
+      title: ar ? "لا يوجد أي رد، حتى من الراوتر" : "No reply, not even from your router",
+      detail: ar
+        ? "افحص الواي فاي أو الكابل. إن كان الإنترنت يعمل، فشبكتك تحجب هذا الفحص، فجرّب بروتوكولًا آخر."
+        : "Check the Wi-Fi signal or the cable. If the internet works, your network blocks this check, so try another protocol.",
+    };
+  }
+  if (isSilent(dest) && !st.includes("Local Network")) {
+    const pastRouter = hops.some((h) => h.hop > 1 && !isSilent(h));
     return {
       level: BAD,
       title: ar ? "الوجهة لا ترد" : "The destination does not reply",
-      detail: ar
-        ? "قد يكون الخادم متوقفًا أو يحجب هذا البروتوكول. جرّب TCP."
-        : "The server may be down or may block this protocol. Try TCP.",
+      detail: pastRouter
+        ? ar
+          ? "قد يكون الخادم متوقفًا أو يحجب هذا البروتوكول. جرّب TCP."
+          : "The server may be down or may block this protocol. Try TCP."
+        : ar
+        ? "توقفت الردود بعد الراوتر. إن كان الإنترنت مقطوعًا فالخلل في الخط أو عند المزود، وإلا فجرّب TCP."
+        : "Replies stop after your router. If the internet is down, the fault is in the line or at your provider; if not, try TCP.",
     };
   }
   if (st.includes("Local Network")) {
@@ -170,6 +184,11 @@ export const chartPoints = (hop) =>
 // Beyond this round trip, distance to the server can hold the result down.
 const FAR_SERVER_MS = 40;
 
+// Connection attempts that failed while the line was idle. One can be chance.
+const failedProbes = (snap) => Math.round(((snap.packetLoss || 0) / 100) * IDLE_PROBES);
+
+const uploadMissing = (snap) => Boolean(snap.completed) && !(snap.finalUploadMbps > 0);
+
 /** Reasons to trust a finished speed result, or not: { level, text }[]. */
 export function speedTrust(snap, lang) {
   const ar = lang === "ar";
@@ -181,6 +200,21 @@ export function speedTrust(snap, lang) {
       text: ar
         ? "رفض خادم القياس بعض الطلبات، فقد تكون النتيجة أقل من سرعتك. أعد القياس بعد دقائق."
         : "The test server refused some requests, so the result may be too low. Test again in a few minutes.",
+    });
+  }
+
+  if (uploadMissing(snap)) {
+    out.push({
+      level: WARN,
+      text: ar ? "تعذّر قياس الرفع. أعد القياس بعد دقائق." : "Upload could not be measured. Test again in a few minutes.",
+    });
+  }
+  if (failedProbes(snap) === 1) {
+    out.push({
+      level: NONE,
+      text: ar
+        ? `فشلت محاولة اتصال واحدة من ${IDLE_PROBES}، وقد تكون عابرة.`
+        : `1 of ${IDLE_PROBES} connection attempts failed, which may be chance.`,
     });
   }
 
@@ -199,7 +233,7 @@ export function speedTrust(snap, lang) {
           : `${name} was not steady: it moved between ${span}. Test again to be sure.`,
       });
     }
-  } else if (snap.downloadHighMbps > 0) {
+  } else if (snap.downloadHighMbps > 0 && !uploadMissing(snap)) {
     out.push({ level: GOOD, text: ar ? "السرعة ثابتة طوال القياس." : "The speed held steady throughout the test." });
   }
 
@@ -223,7 +257,7 @@ export function speedVerdict(snap, lang) {
   const idle = snap.pingMs || 0;
   const loaded = Math.max(snap.downloadLatencyMs || 0, snap.uploadLatencyMs || 0);
   const added = idle > 0 && loaded > 0 ? Math.max(0, loaded - idle) : null;
-  const loss = snap.packetLoss || 0;
+  const failed = failedProbes(snap);
 
   const speed =
     down >= 100
@@ -251,6 +285,13 @@ export function speedVerdict(snap, lang) {
         : `${n} ms added, so calls break up while downloading.`;
     }
   }
-  const level = loss >= 5 || (added || 0) >= 200 ? BAD : loss >= 2 || (added || 0) >= 100 || down < 12 ? WARN : GOOD;
+  if (failed >= 2) {
+    const line = ar ? `محاولات الاتصال الفاشلة: ${failed} من ${IDLE_PROBES}.` : `${failed} of ${IDLE_PROBES} connection attempts failed.`;
+    load = ar ? "، لكن بعض الاتصالات تفشل" : ", but some connections fail";
+    // "Calls are unaffected" would contradict the failures.
+    note = added >= 30 ? `${line} ${note}` : line;
+  }
+  const level =
+    failed >= 3 || (added || 0) >= 200 ? BAD : failed === 2 || uploadMissing(snap) || (added || 0) >= 100 || down < 12 ? WARN : GOOD;
   return { level, title: speed + load, note, loaded: added };
 }

@@ -348,3 +348,69 @@ func TestBuildTeamCymruQuery(t *testing.T) {
 		t.Errorf("IPv6 Cymru query got %q (ok=%v)", q6, ok6)
 	}
 }
+
+func TestEvaluateHealthBlamesOnlyTroubleThatReachesTheDestination(t *testing.T) {
+	hop := func(n, received int, avg float64) HopStat {
+		return HopStat{Hop: n, IP: "10.0.0.1", Sent: 30, Received: received, LossPercent: float64(30-received) / 30 * 100, AvgMs: avg}
+	}
+	dest := func(received int, avg float64) HopStat {
+		h := hop(5, received, avg)
+		h.ReachedDest = received > 0
+		return h
+	}
+	cases := []struct {
+		name     string
+		hops     []HopStat
+		severity string
+		culprit  int
+	}{
+		{"provider router skips replies, one stray loss at the end", []HopStat{hop(1, 30, 2), hop(2, 18, 8), dest(29, 20)}, "healthy", 0},
+		{"local router skips replies", []HopStat{hop(1, 18, 2), hop(2, 30, 8), dest(30, 20)}, "healthy", 0},
+		{"local router answers slowly", []HopStat{hop(1, 30, 60), hop(2, 30, 8), dest(30, 20)}, "healthy", 0},
+		{"provider router answers slowly", []HopStat{hop(1, 30, 2), hop(2, 30, 90), dest(30, 20)}, "healthy", 0},
+		{"local loss that reaches the end", []HopStat{hop(1, 24, 2), hop(2, 24, 8), dest(24, 20)}, "critical", 1},
+		{"local delay that reaches the end", []HopStat{hop(1, 30, 70), hop(2, 30, 75), dest(30, 85)}, "critical", 1},
+		{"provider loss that reaches the end", []HopStat{hop(1, 30, 2), hop(2, 24, 8), dest(24, 20)}, "critical", 2},
+		{"nothing replies", []HopStat{hop(1, 0, 0), hop(2, 0, 0), dest(0, 0)}, "critical", 1},
+		{"only the destination is silent", []HopStat{hop(1, 30, 2), hop(2, 30, 8), dest(0, 0)}, "critical", 0},
+	}
+	for _, c := range cases {
+		r := EvaluateHealth(c.hops)
+		if r.Severity != c.severity || r.CulpritHop != c.culprit {
+			t.Errorf("%s: got %+v, want %s at hop %d", c.name, r, c.severity, c.culprit)
+		}
+	}
+	if r := EvaluateHealth(cases[8].hops); r.Score != 0 {
+		t.Errorf("a silent destination must not score, got %d", r.Score)
+	}
+}
+
+func TestLostProbesAreMarkedOnce(t *testing.T) {
+	eng, err := NewEngine("8.8.8.8", nil)
+	if err != nil {
+		t.Fatalf("NewEngine failed: %v", err)
+	}
+	send := func(seq uint16, ttl int) {
+		eng.hops[ttl].sent++
+		eng.inFlight[seq] = probeRecord{ttl: ttl, sentAt: time.Now().Add(-2 * PacketTimeout)}
+	}
+	send(1, 2)
+	eng.recordLost(1)
+	eng.recordLost(1)
+	eng.reapTimeouts()
+	if got := eng.hops[2].samples; len(got) != 1 || got[0] != LostSample {
+		t.Errorf("samples = %v, want one lost mark", got)
+	}
+
+	// TCP measures the destination, so an ICMP probe it ignores there is not a loss.
+	eng.hybridTCP = true
+	eng.hops[3].sent++
+	eng.recordDirectDestSample(3, "8.8.8.8", 20)
+	send(2, 3)
+	eng.recordLost(2)
+	send(3, 3)
+	eng.reapTimeouts()
+	if h := eng.hops[3]; h.sent != 1 || h.received != 1 || len(h.samples) != 1 {
+		t.Errorf("destination sent=%d received=%d samples=%v, want 1, 1 and one reading", h.sent, h.received, h.samples)
+	}
+}

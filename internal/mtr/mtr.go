@@ -398,10 +398,32 @@ func (e *Engine) beginSweepRound() int {
 	return e.maxDestTTL
 }
 
-func (e *Engine) clearInFlight(seq uint16) {
+// recordLost closes a probe that got no answer.
+func (e *Engine) recordLost(seq uint16) {
 	e.mu.Lock()
-	delete(e.inFlight, seq)
+	e.dropProbe(seq)
 	e.mu.Unlock()
+}
+
+// dropProbe marks one unanswered probe as lost. The caller holds e.mu.
+func (e *Engine) dropProbe(seq uint16) {
+	probe, exists := e.inFlight[seq]
+	if !exists {
+		return
+	}
+	delete(e.inFlight, seq)
+	h, ok := e.hops[probe.ttl]
+	if !ok {
+		return
+	}
+	if e.hybridTCP && h.reachedDest {
+		// TCP measures the destination in this mode; ICMP it ignores is not a loss.
+		if h.sent > h.received {
+			h.sent--
+		}
+		return
+	}
+	h.addSample(LostSample)
 }
 
 func (e *Engine) sendSweep(ctx context.Context, conn *icmp.PacketConn, p4 *ipv4.PacketConn, p6 *ipv6.PacketConn, usingDgram bool) {
@@ -747,10 +769,7 @@ func (e *Engine) reapTimeouts() bool {
 	e.mu.Lock()
 	for seq, probe := range e.inFlight {
 		if now.Sub(probe.sentAt) > PacketTimeout {
-			delete(e.inFlight, seq)
-			if h, ok := e.hops[probe.ttl]; ok {
-				h.addSample(LostSample)
-			}
+			e.dropProbe(seq)
 			expiredAny = true
 		}
 	}
@@ -1210,11 +1229,9 @@ func (e *Engine) Snapshot() TraceSnapshot {
 
 	var routeMOS float64
 	var routeMOSGrade string
-	for i := len(hopsOut) - 1; i >= 0; i-- {
-		if hopsOut[i].Received > 0 && hopsOut[i].MOS > 0 {
-			routeMOS, routeMOSGrade = ComputeMOS(hopsOut[i].AvgMs, hopsOut[i].JitterMs, hopsOut[i].LossPercent)
-			break
-		}
+	if n := len(hopsOut); n > 0 && hopsOut[n-1].Received > 0 {
+		last := hopsOut[n-1]
+		routeMOS, routeMOSGrade = ComputeMOS(last.AvgMs, last.JitterMs, last.LossPercent)
 	}
 
 	labelPrivateHops(hopsOut)
@@ -1314,6 +1331,16 @@ func hasSignificantLoss(h *HopStat) bool {
 	return h.LossPercent > 2.0 && h.Sent-h.Received >= 2
 }
 
+// reachingTrouble returns the loss and latency of a hop that carry on to the last hop that
+// replied. A real fault affects everything after it; what stays at one router is only that
+// router answering probes slowly or not at all.
+func reachingTrouble(h, final *HopStat) (loss, avg float64) {
+	if hasSignificantLoss(h) && hasSignificantLoss(final) {
+		loss = math.Min(h.LossPercent, final.LossPercent)
+	}
+	return loss, math.Min(h.AvgMs, final.AvgMs)
+}
+
 // EvaluateHealth analyzes local gateway, ISP aggregation hops, and the destination hop.
 func EvaluateHealth(hops []HopStat) HealthReport {
 	if len(hops) == 0 {
@@ -1377,10 +1404,9 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 	}
 
 	// Check local gateway (Hop 1) when it replies to ICMP or when all downstream hops time out.
-	if hop1 != nil && hop1.Sent > 0 && (hop1.Received > 0 || (finalHop != nil && finalHop.Received == 0)) {
-		hop1Loss := hop1.LossPercent
-		hop1Avg := hop1.AvgMs
-		if hasSignificantLoss(hop1) || hop1Avg > 25.0 {
+	if hop1 != nil && hop1.Sent > 0 && (hop1.Received > 0 || finalHop.Received == 0) {
+		hop1Loss, hop1Avg := reachingTrouble(hop1, finalHop)
+		if hop1Loss > 0 || hop1Avg > 25.0 {
 			score := computeScore(hop1Loss, hop1Avg, hop1.JitterMs)
 			severity := "warning"
 			if hop1Loss > 5.0 || hop1Avg > 60.0 || score < 65 {
@@ -1390,9 +1416,20 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 				Score:      score,
 				Severity:   severity,
 				Status:     "Issue detected in Local Network / Wi-Fi",
-				Detail:     fmt.Sprintf("Hop 1 (%s) shows %.1f%% packet loss and %.1f ms avg latency. Check your Wi-Fi signal strength, Ethernet cable, or local router.", fallbackIP(hop1.IP), hop1Loss, hop1Avg),
+				Detail:     fmt.Sprintf("Hop 1 (%s) shows %.1f%% packet loss and %.1f ms avg latency. Check your Wi-Fi signal strength, Ethernet cable, or local router.", fallbackIP(hop1.IP), hop1.LossPercent, hop1.AvgMs),
 				CulpritHop: 1,
 			}
+		}
+	}
+
+	// Past this point every verdict is about the destination, so it must have replied.
+	if hops[len(hops)-1].Received == 0 {
+		return HealthReport{
+			Score:      0,
+			Severity:   "critical",
+			Status:     "Destination Does Not Reply",
+			Detail:     fmt.Sprintf("The last reply came from Hop %d (%s). The target may be down or may block this protocol.", finalHop.Hop, fallbackIP(finalHop.IP)),
+			CulpritHop: 0,
 		}
 	}
 
@@ -1402,17 +1439,11 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 		if ispHop == nil || ispHop.Sent == 0 || ispHop.Received == 0 {
 			continue
 		}
-		// Harmless ICMP rate-limiting check:
-		// If the final destination is reachable with clean packet delivery (<= 2% loss),
-		// packet loss on an intermediate transit node is merely router CPU ICMP rate-limiting
-		// rather than genuine route congestion.
-		if finalHop != nil && finalHop.Received > 0 && finalHop.LossPercent <= 2.0 && ispHop.LossPercent > 2.0 && ispHop.AvgMs <= 100.0 {
-			continue
-		}
-		if hasSignificantLoss(ispHop) || ispHop.AvgMs > 75.0 {
-			score := computeScore(ispHop.LossPercent, ispHop.AvgMs, ispHop.JitterMs)
+		ispLoss, ispAvg := reachingTrouble(ispHop, finalHop)
+		if ispLoss > 0 || ispAvg > 75.0 {
+			score := computeScore(ispLoss, ispAvg, ispHop.JitterMs)
 			severity := "warning"
-			if ispHop.LossPercent > 5.0 || ispHop.AvgMs > 130.0 || score < 65 {
+			if ispLoss > 5.0 || ispAvg > 130.0 || score < 65 {
 				severity = "critical"
 			}
 			return HealthReport{

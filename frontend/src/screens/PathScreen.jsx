@@ -29,8 +29,8 @@ export default function PathScreen({ t, lang, trace, exports, onOpenReports }) {
   const hops = snapshot?.hops || [];
   const dest = destinationOf(hops);
   const verdict = pathVerdict({ snapshot, running, lang });
-  const scored = verdict.level !== NONE;
   const has = Boolean(dest?.received);
+  const scored = has && verdict.level !== NONE;
 
   return (
     <>

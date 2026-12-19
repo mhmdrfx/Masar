@@ -1,4 +1,5 @@
 export const MIN_SAMPLES = 20; // same as MinHealthSamples in internal/mtr
+export const IDLE_PROBES = 12; // same as totalIdleProbes in internal/nettools
 export const LOST = -1; // same as LostSample in internal/mtr
 
 export const PRESETS = [

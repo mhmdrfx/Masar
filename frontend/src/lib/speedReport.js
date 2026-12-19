@@ -5,7 +5,7 @@ import { STRINGS } from "./strings.js";
 import { BAD, GOOD, joinNames, speedTrust, speedVerdict } from "./verdict.js";
 
 const ms = (v) => (v > 0 ? ltr(`${v.toFixed(1)} ms`) : "—");
-const speed = (v) => (v || 0).toFixed((v || 0) >= 100 ? 0 : 1);
+const speed = (v) => (v > 0 ? v.toFixed(v >= 100 ? 0 : 1) : "—");
 
 export function buildSpeedReport(snap, lang, version, theme) {
   const t = STRINGS[lang];

@@ -32,7 +32,9 @@ function gather(snap, lang) {
   const dest = destinationOf(hops);
   const near = hops.find((h) => h.hop === 1);
   const isp = hops.find((h) => (h.hop === 2 || h.hop === 3) && !isSilent(h) && h !== dest);
-  const scored = samplesOf(hops) >= MIN_SAMPLES && snap?.health?.severity !== "idle";
+  const judged = samplesOf(hops) >= MIN_SAMPLES && snap?.health?.severity !== "idle";
+  // Quality and call scores describe the way to the destination, so it must have replied.
+  const scored = judged && !isSilent(dest);
   return {
     t: STRINGS[lang],
     hops,
@@ -43,7 +45,7 @@ function gather(snap, lang) {
     verdict: pathVerdict({ snapshot: snap, running: snap?.running, lang }),
     score: scored ? `${snap.health.score}%` : "",
     mos: scored && snap.mosScore > 0 ? snap.mosScore.toFixed(1) : "",
-    uses: scored ? evaluateReadinessFront(dest, lang === "ar") : null,
+    uses: judged ? evaluateReadinessFront(dest, lang === "ar") : null,
   };
 }
 

@@ -88,6 +88,7 @@ export function useExports({ lang, reportTheme, snapshot, speedSnap, version, on
     guard(async () => {
       const s = speedSnap;
       const n = (v) => (v || 0).toFixed(1);
+      const mbps = (v, peak) => (v > 0 ? `${n(v)} Mbps (${ar ? "الذروة" : "peak"} ${n(peak || v)})` : ar ? "لم يُقَس" : "not measured");
       const idle = s.pingMs;
       const down = s.finalDownloadMbps || s.downloadMbps;
       const up = s.finalUploadMbps || s.uploadMbps;
@@ -96,16 +97,16 @@ export function useExports({ lang, reportTheme, snapshot, speedSnap, version, on
       const text = ar
         ? [
             `نتيجة قياس السرعة، مسار v${version}: ${verdict}`,
-            `التحميل: ${n(down)} Mbps (الذروة ${n(s.peakDownloadMbps || down)})`,
-            `الرفع: ${n(up)} Mbps (الذروة ${n(s.peakUploadMbps || up)})`,
+            `التحميل: ${mbps(down, s.peakDownloadMbps)}`,
+            `الرفع: ${mbps(up, s.peakUploadMbps)}`,
             `الاستجابة: ${n(idle)} ms بدون ضغط، ${n(s.downloadLatencyMs || idle)} ms أثناء التحميل، ${n(s.uploadLatencyMs || idle)} ms أثناء الرفع`,
             `التذبذب: ${n(s.jitterMs)} ms، الفقد: ${n(s.packetLoss)}%`,
             `الخادم: ${s.serverName}، ${single ? "قناة واحدة" : "متعدد القنوات"}`,
           ]
         : [
             `Masar v${version} speed test: ${verdict}`,
-            `Download: ${n(down)} Mbps (peak ${n(s.peakDownloadMbps || down)})`,
-            `Upload: ${n(up)} Mbps (peak ${n(s.peakUploadMbps || up)})`,
+            `Download: ${mbps(down, s.peakDownloadMbps)}`,
+            `Upload: ${mbps(up, s.peakUploadMbps)}`,
             `Latency: ${n(idle)} ms idle, ${n(s.downloadLatencyMs || idle)} ms downloading, ${n(s.uploadLatencyMs || idle)} ms uploading`,
             `Jitter: ${n(s.jitterMs)} ms, loss: ${n(s.packetLoss)}%`,
             `Server: ${s.serverName}, ${single ? "one connection" : "multiple connections"}`,

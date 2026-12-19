@@ -237,7 +237,7 @@ function History({ t, lang, speed }) {
                 <td>{when.format(r.at)}</td>
                 <td>{r.mode === "single" ? t.single : t.multi}</td>
                 <td className="num strong">{r.down.toFixed(1)}</td>
-                <td className="num strong">{r.up.toFixed(1)}</td>
+                <td className="num strong">{r.up > 0 ? r.up.toFixed(1) : "—"}</td>
                 <td className="num">{r.ping.toFixed(1)}</td>
               </tr>
             ))}
