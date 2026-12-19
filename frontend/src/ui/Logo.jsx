@@ -6,7 +6,7 @@ const WAVE =
 export default function Logo({ size = 20 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <path d={WAVE} fill="var(--accent)" transform="translate(-25 -22) scale(1.5)" />
+      <path d={WAVE} fill="var(--accent)" transform="translate(-10 -7.6) scale(1.2)" />
     </svg>
   );
 }
