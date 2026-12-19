@@ -14,8 +14,8 @@ body:
     attributes:
       label: Masar Version / رقم الإصدار
       description: Which version of Masar are you running? / ما هو إصدار مسار الذي تستخدمه؟
-      placeholder: "v1.0.0"
-      value: "v1.0.0"
+      placeholder: "v1.1.0"
+      value: "v1.1.0"
     validations:
       required: true
 

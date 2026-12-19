@@ -11,7 +11,7 @@
   <strong>أداة مكتبية احترافية لتشخيص الشبكة، وتتبع المسار البصري، وقياس السرعة بدقة لنظام ويندوز</strong>
 </p>
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.0.0-ef4444?style=for-the-badge&logo=github)](https://github.com/mhmdrfx/Masar/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Release-v1.1.0-ef4444?style=for-the-badge&logo=github)](https://github.com/mhmdrfx/Masar/releases/latest)
 [![CI Status](https://img.shields.io/github/actions/workflow/status/mhmdrfx/Masar/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/mhmdrfx/Masar/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0284c7?style=for-the-badge&logo=windows)](https://github.com/mhmdrfx/Masar/releases/latest)
 [![Built With](https://img.shields.io/badge/Built%20With-Go%201.23%20%2B%20Wails%20v2-00ADD8?style=for-the-badge&logo=go)](https://wails.io)

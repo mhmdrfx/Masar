@@ -16,7 +16,7 @@ We take the security and local privacy of **Masar (مسار)** seriously. Masar 
 If you discover a security vulnerability, please report it responsibly:
 
 1. **Use GitHub Private Vulnerability Reporting** (preferred): open the [**Security Advisories**](https://github.com/mhmdrfx/Masar/security/advisories/new) tab on this repository and submit a private report.
-2. Please include clear reproduction steps, the affected version (`v1.0.0`), and the potential impact.
+2. Please include clear reproduction steps, the affected version (`v1.1.0`), and the potential impact.
 3. We aim to acknowledge reports within **48 hours** and release a verified fix as quickly as possible.
 
 ---
