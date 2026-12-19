@@ -511,3 +511,27 @@ func TestSliceRangeIgnoresLoneExtremes(t *testing.T) {
 		t.Fatalf("expected an empty range without slices, got %.1f to %.1f", low, high)
 	}
 }
+
+func TestPeakIsNeverBelowTheUsualRange(t *testing.T) {
+	start := time.Now()
+	wt := newSpeedWindowTracker(start, time.Second, 500*time.Millisecond, 20)
+	var total int64
+	now := start
+	// A line that swings between 40 and 140 Mbps every half second.
+	for i := 0; i < 115; i++ {
+		now = now.Add(100 * time.Millisecond)
+		mbps := 40.0
+		if (i/5)%2 == 1 {
+			mbps = 140.0
+		}
+		total += int64(mbps * 1_000_000 / 8 * 0.1)
+		wt.update(now, total)
+	}
+	_, high := sliceRange(wt.slices)
+	if high < 120 {
+		t.Fatalf("expected the range to reach the fast half seconds, got %.1f", high)
+	}
+	if wt.peakMbps < high {
+		t.Fatalf("peak %.1f is below the usual range, which reaches %.1f", wt.peakMbps, high)
+	}
+}

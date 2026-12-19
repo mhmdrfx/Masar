@@ -1142,6 +1142,8 @@ func (st *speedWindowTracker) update(now time.Time, totalPhaseBytes int64) (live
 				actualSpanSec = minSpanSec
 			}
 			sliceMbps := (float64(sliceBytes) * 8.0) / (actualSpanSec * 1_000_000.0)
+			// The smoothed reading trails short bursts, so the slices count towards the peak too.
+			st.peakMbps = math.Max(st.peakMbps, sliceMbps)
 			for m := 0; m < missed; m++ {
 				st.slices = append(st.slices, sliceMbps)
 				st.nextSliceAt = st.nextSliceAt.Add(st.sliceDur)
