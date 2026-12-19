@@ -4,7 +4,7 @@ Example: version 1.1.0. A published version is never replaced; a fix gets a new 
 
 ## Before
 
-1. Set the new version in every file listed in `CLAUDE.md`, and write `docs/releases/v1.1.0.md`. The app shows these notes as plain text.
+1. Set the new version in every file listed in `AGENTS.md`, and write `docs/releases/v1.1.0.md`. The app shows these notes as plain text.
 2. Open a pull request. Merge it when CI passes.
 3. In GitHub, run **Actions > Release Windows Installer > Run workflow** on `main`. It builds the installer and publishes nothing.
 4. Download `masar-installer` from that run. Install it over the previous version, then check:
