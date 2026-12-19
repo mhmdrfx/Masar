@@ -505,6 +505,10 @@ main {
   scrollbar-color: var(--edge) transparent;
   scrollbar-width: thin;
 }
+/* A finished speed test grows past the window; keep its scrollbar from pushing the page aside. */
+.scroll:has(> .speed-top) {
+  scrollbar-gutter: stable;
+}
 
 .alert {
   flex: none;

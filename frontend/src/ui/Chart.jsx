@@ -1,13 +1,9 @@
 import React, { useState } from "react";
 import { sampleForKey } from "../lib/access.js";
+import { niceMax } from "../lib/scale.js";
 
 const W = 600;
 const H = 100;
-
-const niceMax = (v) => {
-  const steps = [10, 20, 40, 60, 100, 200, 300, 400, 600, 800, 1000, 1500, 2000];
-  return steps.find((s) => s >= v * 1.05) || Math.ceil(v / 1000) * 1000;
-};
 
 /**
  * Line chart over time, always left to right.

@@ -1,4 +1,5 @@
 import React from "react";
+import { niceMax } from "../lib/scale.js";
 import { joinNames, NONE, speedTrust, speedVerdict } from "../lib/verdict.js";
 import LineChart from "../ui/Chart.jsx";
 import Dial from "../ui/Dial.jsx";
@@ -47,8 +48,9 @@ export default function SpeedScreen({ t, lang, speed, exports }) {
       points: snap.uploadHistory,
     },
   ];
-  // One scale for both charts, so their heights can be compared.
-  const top = 1.1 * Math.max(10, ...flows.flatMap((f) => [f.value || 0, ...(f.points || [])]));
+  // One scale for both charts, so their heights can be compared. It moves in steps, because
+  // the live reading runs ahead of the points and would otherwise resize them all the time.
+  const top = niceMax(Math.max(0, ...flows.flatMap((f) => [f.value || 0, ...(f.points || [])])));
   const edges = (snap.edgePings || []).filter((e) => e.avgMs > 0 || e.latencyMs > 0);
 
   const pinging = running && snap.phase !== "download" && snap.phase !== "upload";
@@ -124,7 +126,10 @@ export default function SpeedScreen({ t, lang, speed, exports }) {
                         {t.sep}
                         {t.peakWord} <bdi dir="ltr">{f.peak.toFixed(0)}</bdi>
                       </p>
-                    ) : null}
+                    ) : (
+                      // Holds the line, so the number stays in place when the range arrives.
+                      <p className="mute" aria-hidden="true">&nbsp;</p>
+                    )}
                   </div>
                   <LineChart
                     area
