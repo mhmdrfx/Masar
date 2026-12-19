@@ -14,7 +14,7 @@ A Windows app for route tracing (MTR), speed tests, DNS lookups and port checks,
 
 **[Download for Windows 10 and 11](https://github.com/mhmdrfx/Masar/releases/latest)** &nbsp;·&nbsp; **[اقرأها بالعربية](README.ar.md)**
 
-<img src="docs/screenshots/masar-mtr-en.png" alt="A route trace in Masar: the verdict at the top, then every router on the way to the destination with its loss, average and jitter" width="100%">
+<img src="docs/screenshots/masar-trace-en.gif" alt="A route trace running in Masar: samples arrive every second, the verdict appears after 20 of them, and every router is listed with its loss, average and jitter" width="100%">
 
 </div>
 
@@ -41,7 +41,7 @@ Masar answers the question behind most connection problems: is the fault in your
   </tr>
 </table>
 
-Screenshots use sample data.
+The images use sample data, and the trace plays at four times its real speed.
 
 ### Why trust the results
 
