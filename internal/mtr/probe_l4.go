@@ -431,6 +431,10 @@ func (e *Engine) runTCPDestLoop(ctx context.Context) {
 			}
 			e.recordDirectDestSample(targetTTL, destIPStr, rttMs)
 			e.emitSnapshotImmediate()
+		} else if ok && ctx.Err() == nil {
+			e.mu.Lock()
+			h.addSample(LostSample)
+			e.mu.Unlock()
 		}
 	}
 

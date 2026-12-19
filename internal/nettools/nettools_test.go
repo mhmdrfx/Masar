@@ -113,18 +113,18 @@ func TestScanPortsLocalLoopback(t *testing.T) {
 	}
 }
 
-func TestComputeOoklaScoreTrimsSlowest30AndFastest10(t *testing.T) {
+func TestComputeTrimmedScoreTrimsSlowest30AndFastest10(t *testing.T) {
 	// 20 slices: 6 slow outlier stalls (10..60), 12 steady (100), 2 high bursts (500, 900)
 	slices := []float64{
 		10, 20, 30, 40, 50, 60, // slowest 30% -> 6 slices
 		100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, // middle 60% -> 12 slices
 		500, 900, // fastest 10% -> 2 slices
 	}
-	score := computeOoklaScore(slices)
+	score := computeTrimmedScore(slices)
 	if score != 100.0 {
 		t.Fatalf("expected trimmed middle 60%% score 100.0, got %.1f", score)
 	}
-	if empty := computeOoklaScore(nil); empty != 0 {
+	if empty := computeTrimmedScore(nil); empty != 0 {
 		t.Fatalf("expected 0 for empty slices, got %.1f", empty)
 	}
 }
@@ -172,7 +172,7 @@ func TestSpeedWindowTrackerWarmupAndSlicing(t *testing.T) {
 	if len(wt.slices) != 4 {
 		t.Fatalf("expected 4 steady slices after warmup, got %d (%v)", len(wt.slices), wt.slices)
 	}
-	score := computeOoklaScore(wt.slices)
+	score := computeTrimmedScore(wt.slices)
 	if score < 78.0 || score > 82.0 {
 		t.Fatalf("expected steady ~80.0 Mbps score, got %.1f (slices=%v)", score, wt.slices)
 	}
@@ -498,5 +498,40 @@ func TestComputeIntervalMbps(t *testing.T) {
 	}
 	if z := computeIntervalMbps(1000, 0); z != 0 {
 		t.Fatalf("expected 0 for zero duration, got %.3f", z)
+	}
+}
+
+func TestSliceRangeIgnoresLoneExtremes(t *testing.T) {
+	slices := []float64{1, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 400}
+	low, high := sliceRange(slices)
+	if low < 40 || high > 58 {
+		t.Fatalf("expected the range to leave out lone extremes, got %.1f to %.1f", low, high)
+	}
+	if low, high := sliceRange(nil); low != 0 || high != 0 {
+		t.Fatalf("expected an empty range without slices, got %.1f to %.1f", low, high)
+	}
+}
+
+func TestPeakIsNeverBelowTheUsualRange(t *testing.T) {
+	start := time.Now()
+	wt := newSpeedWindowTracker(start, time.Second, 500*time.Millisecond, 20)
+	var total int64
+	now := start
+	// A line that swings between 40 and 140 Mbps every half second.
+	for i := 0; i < 115; i++ {
+		now = now.Add(100 * time.Millisecond)
+		mbps := 40.0
+		if (i/5)%2 == 1 {
+			mbps = 140.0
+		}
+		total += int64(mbps * 1_000_000 / 8 * 0.1)
+		wt.update(now, total)
+	}
+	_, high := sliceRange(wt.slices)
+	if high < 120 {
+		t.Fatalf("expected the range to reach the fast half seconds, got %.1f", high)
+	}
+	if wt.peakMbps < high {
+		t.Fatalf("peak %.1f is below the usual range, which reaches %.1f", wt.peakMbps, high)
 	}
 }

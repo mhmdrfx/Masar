@@ -177,34 +177,39 @@ func (a *App) DownloadAndInstallUpdate() error {
 		return fmt.Errorf("could not read release checksum: %w", err)
 	}
 
-	dir := filepath.Join(os.TempDir(), "masar-update")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	safeVer := sanitizeVersionFilenameToken(latest.LatestVersion)
-	tmpFile, err := os.CreateTemp(dir, fmt.Sprintf("Masar-Setup-%s-*.exe", safeVer))
+	dir, err := newUpdateDir()
 	if err != nil {
 		return err
 	}
-	installerPath := tmpFile.Name()
-	_ = tmpFile.Close()
+	started := false
+	defer func() {
+		if !started {
+			_ = os.RemoveAll(dir)
+		}
+	}()
 
-	actualHash, err := a.downloadInstaller(ctx, latest.DownloadURL, installerPath, latest.SizeBytes)
-	if err != nil {
-		_ = os.Remove(installerPath)
+	downloadPath := filepath.Join(dir, fmt.Sprintf("Masar-Setup-%s.exe", sanitizeVersionFilenameToken(latest.LatestVersion)))
+	if err := a.downloadInstaller(ctx, latest.DownloadURL, downloadPath, latest.SizeBytes); err != nil {
 		return err
 	}
 
 	a.emitUpdateProgress(UpdateProgress{Stage: "verifying", Percent: 100})
-	if !strings.EqualFold(actualHash, expectedHash) {
-		_ = os.Remove(installerPath)
-		return errors.New("downloaded installer failed SHA256 verification")
+	// The file stays locked from before it is verified until the installer has started, so
+	// what runs as administrator is exactly what was verified.
+	installer, installerPath, err := openLocked(downloadPath)
+	if err != nil {
+		return fmt.Errorf("could not open the installer: %w", err)
+	}
+	defer installer.Close()
+	if err := verifySHA256(installer, expectedHash); err != nil {
+		return err
 	}
 
 	a.emitUpdateProgress(UpdateProgress{Stage: "launching", Percent: 100})
 	if err := launchInstaller(installerPath); err != nil {
 		return fmt.Errorf("could not start the installer: %w", err)
 	}
+	started = true
 
 	go func() {
 		time.Sleep(700 * time.Millisecond)
@@ -228,10 +233,21 @@ func (a *App) emitUpdateProgress(p UpdateProgress) {
 	}
 }
 
-func (a *App) downloadInstaller(ctx context.Context, url, dest string, expectedSize int64) (string, error) {
+func verifySHA256(r io.Reader, want string) error {
+	hasher := sha256.New()
+	if _, err := io.Copy(hasher, r); err != nil {
+		return err
+	}
+	if !strings.EqualFold(hex.EncodeToString(hasher.Sum(nil)), want) {
+		return errors.New("downloaded installer failed SHA256 verification")
+	}
+	return nil
+}
+
+func (a *App) downloadInstaller(ctx context.Context, url, dest string, expectedSize int64) error {
 	resp, err := githubGet(ctx, url, "application/octet-stream")
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer resp.Body.Close()
 
@@ -240,12 +256,12 @@ func (a *App) downloadInstaller(ctx context.Context, url, dest string, expectedS
 		total = expectedSize
 	}
 	if total > updateMaxInstaller {
-		return "", errors.New("installer is unexpectedly large")
+		return errors.New("installer is unexpectedly large")
 	}
 
-	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
 	if err != nil {
-		return "", err
+		return err
 	}
 	outClosed := false
 	defer func() {
@@ -254,8 +270,6 @@ func (a *App) downloadInstaller(ctx context.Context, url, dest string, expectedS
 		}
 	}()
 
-	hasher := sha256.New()
-	writer := io.MultiWriter(out, hasher)
 	buf := make([]byte, 64<<10)
 	var downloaded int64
 	lastEmit := time.Time{}
@@ -263,12 +277,12 @@ func (a *App) downloadInstaller(ctx context.Context, url, dest string, expectedS
 	for {
 		n, readErr := resp.Body.Read(buf)
 		if n > 0 {
-			if _, err := writer.Write(buf[:n]); err != nil {
-				return "", err
+			if _, err := out.Write(buf[:n]); err != nil {
+				return err
 			}
 			downloaded += int64(n)
 			if downloaded > updateMaxInstaller {
-				return "", errors.New("installer is unexpectedly large")
+				return errors.New("installer is unexpectedly large")
 			}
 			if time.Since(lastEmit) > 120*time.Millisecond {
 				lastEmit = time.Now()
@@ -279,19 +293,19 @@ func (a *App) downloadInstaller(ctx context.Context, url, dest string, expectedS
 			break
 		}
 		if readErr != nil {
-			return "", readErr
+			return readErr
 		}
 	}
 	a.emitUpdateProgress(newProgress(downloaded, downloaded))
 
 	if err := out.Sync(); err != nil {
-		return "", err
+		return err
 	}
 	outClosed = true
 	if err := out.Close(); err != nil {
-		return "", err
+		return err
 	}
-	return hex.EncodeToString(hasher.Sum(nil)), nil
+	return nil
 }
 
 func newProgress(downloaded, total int64) UpdateProgress {

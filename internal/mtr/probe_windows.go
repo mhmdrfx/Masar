@@ -109,7 +109,7 @@ func (e *Engine) runWindowsICMP4(ctx context.Context) error {
 
 			peerIP, status, ok := parseWindowsICMP4Reply(replyBuf, ret, callErr)
 			if !ok {
-				e.clearInFlight(seqNum)
+				e.recordLost(seqNum)
 				return
 			}
 
@@ -188,7 +188,7 @@ func (e *Engine) runWindowsICMP6(ctx context.Context) error {
 
 			peerIP, status, ok := parseWindowsICMP6Reply(replyBuf, ret, callErr)
 			if !ok {
-				e.clearInFlight(seqNum)
+				e.recordLost(seqNum)
 				return
 			}
 

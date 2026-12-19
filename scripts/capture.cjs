@@ -68,43 +68,20 @@ function runChromeCapture(args) {
 server.listen(PORT, "127.0.0.1", async () => {
   console.log(`Preview server listening on http://127.0.0.1:${PORT}`);
 
+  const shot = (name, query) => ({
+    name,
+    url: `http://127.0.0.1:${PORT}/?nosplash=1&${query}`,
+    width: 1180,
+    height: 790,
+  });
+
   const targets = [
-    {
-      name: "masar-mtr-en.png",
-      url: `http://127.0.0.1:${PORT}/?lang=en&theme=dark&tab=mtr&trace=1&nosplash=1`,
-      width: 1320,
-      height: 1040,
-    },
-    {
-      name: "masar-speed-dial-en.png",
-      url: `http://127.0.0.1:${PORT}/?lang=en&theme=dark&tab=speed&speed=download&nosplash=1`,
-      width: 1320,
-      height: 1080,
-    },
-    {
-      name: "masar-speed-score-en.png",
-      url: `http://127.0.0.1:${PORT}/?lang=en&theme=dark&tab=speed&speed=complete&nosplash=1`,
-      width: 1320,
-      height: 920,
-    },
-    {
-      name: "masar-mtr-ar.png",
-      url: `http://127.0.0.1:${PORT}/?lang=ar&theme=dark&tab=mtr&trace=1&nosplash=1`,
-      width: 1320,
-      height: 1040,
-    },
-    {
-      name: "masar-speed-dial-ar.png",
-      url: `http://127.0.0.1:${PORT}/?lang=ar&theme=dark&tab=speed&speed=download&nosplash=1`,
-      width: 1320,
-      height: 1080,
-    },
-    {
-      name: "masar-speed-score-ar.png",
-      url: `http://127.0.0.1:${PORT}/?lang=ar&theme=dark&tab=speed&speed=complete&nosplash=1`,
-      width: 1320,
-      height: 920,
-    },
+    shot("masar-hero.png", "lang=ar&theme=paper&tab=mtr&trace=1"),
+    ...["en", "ar"].flatMap((lang) => [
+      shot(`masar-mtr-${lang}.png`, `lang=${lang}&theme=charcoal&tab=mtr&trace=1`),
+      shot(`masar-speed-live-${lang}.png`, `lang=${lang}&theme=charcoal&tab=speed&speed=download`),
+      shot(`masar-speed-score-${lang}.png`, `lang=${lang}&theme=charcoal&tab=speed&speed=complete`),
+    ]),
   ];
 
   for (const t of targets) {
@@ -117,6 +94,7 @@ server.listen(PORT, "127.0.0.1", async () => {
       "--no-first-run",
       "--no-default-browser-check",
       "--force-prefers-reduced-motion",
+      "--virtual-time-budget=1500",
       `--window-size=${t.width},${t.height}`,
       "--force-device-scale-factor=2",
       "--hide-scrollbars",

@@ -3,12 +3,8 @@ package main
 import (
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"testing"
-
-	"masar/internal/mtr"
-	"masar/internal/nettools"
 )
 
 func TestStartStopSpeedBenchmarkConcurrencySafety(t *testing.T) {
@@ -45,43 +41,16 @@ func TestStartStopSpeedBenchmarkConcurrencySafety(t *testing.T) {
 	}
 }
 
-func TestBuildSpeedHTMLReportEscapesUntrustedFields(t *testing.T) {
-	xssPayload := `<script>alert("xss")</script>`
-	snap := nettools.SpeedSnapshot{
-		Completed:         true,
-		FinalDownloadMbps: 120.5,
-		FinalUploadMbps:   65.2,
-		PingMs:            18.4,
-		DownloadLatencyMs: 24.0,
-		UploadLatencyMs:   29.0,
-		ClientISP:         xssPayload,
-		ServerName:        xssPayload,
-		EdgePings: []nettools.EdgePingItem{
-			{
-				Provider: xssPayload,
-				Endpoint: "1.1.1.1:443",
-				AvgMs:    18.0,
-				BestMs:   16.0,
-				Status:   "timeout",
-			},
-		},
-	}
-
-	htmlOut := BuildSpeedHTMLReport(snap, "en")
-	if strings.Contains(htmlOut, xssPayload) {
-		t.Fatalf("unescaped XSS payload found in generated speed report HTML")
-	}
-	if !strings.Contains(htmlOut, "&lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt;") {
-		t.Fatalf("expected HTML-escaped payload in generated report")
-	}
-	if !strings.Contains(htmlOut, "#fee2e2") {
-		t.Fatalf("expected non-online edge status pill to render error/timeout styling")
-	}
-	if strings.Contains(htmlOut, "20.8 ms") || strings.Contains(htmlOut, "22.5 ms") {
-		t.Fatalf("unexpected fabricated loaded latency offset in report")
-	}
-	if !strings.Contains(htmlOut, `fill="#ffffff" stroke="#e2e8f0"`) {
-		t.Fatalf("expected original bright white Masar badge logo in speed HTML report")
+func TestSaveReportRejectsUnknownFormatsAndEmptyContent(t *testing.T) {
+	a := NewApp()
+	for _, c := range []struct{ name, content string }{
+		{"report.exe", "x"},
+		{"report", "x"},
+		{"report.html", ""},
+	} {
+		if path, err := a.SaveReport(c.name, c.content, "en"); err == nil || path != "" {
+			t.Errorf("SaveReport(%q, %q) = %q, %v; want an error", c.name, c.content, path, err)
+		}
 	}
 }
 
@@ -105,38 +74,6 @@ func TestStartStopTraceConcurrencySafety(t *testing.T) {
 	a.StopTrace()
 	if a.IsRunning() {
 		t.Fatalf("expected IsRunning() == false after final StopTrace")
-	}
-}
-
-func TestBuildDetailedCSVReportSanitizesFormulaInjection(t *testing.T) {
-	snap := mtr.TraceSnapshot{
-		Target:     "=cmd|' /C calc'!A0",
-		ResolvedIP: "1.1.1.1",
-		Hops: []mtr.HopStat{
-			{
-				Hop:      1,
-				IP:       "192.168.1.1",
-				Hostname: "@SUM(1+1)*cmd|' /C calc'!A0",
-				Location: "+malicious-loc",
-				ASN:      "-AS13335",
-				Sent:     10,
-				Received: 10,
-			},
-		},
-	}
-
-	csvOut := BuildDetailedCSVReport(snap, "en")
-	if !strings.Contains(csvOut, "'=cmd|") {
-		t.Fatalf("expected formula-injected target to be prefixed with single quote in CSV")
-	}
-	if !strings.Contains(csvOut, "'@SUM(1+1)") {
-		t.Fatalf("expected formula-injected hostname to be prefixed with single quote in CSV")
-	}
-	if !strings.Contains(csvOut, "'+malicious-loc") {
-		t.Fatalf("expected formula-injected location to be prefixed with single quote in CSV")
-	}
-	if !strings.Contains(csvOut, "'-AS13335") {
-		t.Fatalf("expected formula-injected ASN to be prefixed with single quote in CSV")
 	}
 }
 

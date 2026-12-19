@@ -75,6 +75,7 @@ export namespace mtr {
 	    jitterMs: number;
 	    mos?: number;
 	    history: number[];
+	    samples?: number[];
 	    reachedDest: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -100,6 +101,7 @@ export namespace mtr {
 	        this.jitterMs = source["jitterMs"];
 	        this.mos = source["mos"];
 	        this.history = source["history"];
+	        this.samples = source["samples"];
 	        this.reachedDest = source["reachedDest"];
 	    }
 	}
@@ -335,6 +337,11 @@ export namespace nettools {
 	    uploadMbps: number;
 	    peakUploadMbps: number;
 	    finalUploadMbps: number;
+	    downloadLowMbps: number;
+	    downloadHighMbps: number;
+	    uploadLowMbps: number;
+	    uploadHighMbps: number;
+	    serverLimited: boolean;
 	    pingMs: number;
 	    bestPingMs: number;
 	    maxPingMs: number;
@@ -381,6 +388,11 @@ export namespace nettools {
 	        this.uploadMbps = source["uploadMbps"];
 	        this.peakUploadMbps = source["peakUploadMbps"];
 	        this.finalUploadMbps = source["finalUploadMbps"];
+	        this.downloadLowMbps = source["downloadLowMbps"];
+	        this.downloadHighMbps = source["downloadHighMbps"];
+	        this.uploadLowMbps = source["uploadLowMbps"];
+	        this.uploadHighMbps = source["uploadHighMbps"];
+	        this.serverLimited = source["serverLimited"];
 	        this.pingMs = source["pingMs"];
 	        this.bestPingMs = source["bestPingMs"];
 	        this.maxPingMs = source["maxPingMs"];
