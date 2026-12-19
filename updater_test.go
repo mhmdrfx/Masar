@@ -1,6 +1,19 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func TestVerifySHA256(t *testing.T) {
+	const hashOfMasar = "8fdcd86698a147bc647c836b3e0a655df2574d685ecae300e7e629741136df86"
+	if err := verifySHA256(strings.NewReader("masar"), strings.ToUpper(hashOfMasar)); err != nil {
+		t.Errorf("the right file was refused: %v", err)
+	}
+	if err := verifySHA256(strings.NewReader("masar!"), hashOfMasar); err == nil {
+		t.Error("a changed file was accepted")
+	}
+}
 
 func TestCompareVersions(t *testing.T) {
 	cases := []struct {
