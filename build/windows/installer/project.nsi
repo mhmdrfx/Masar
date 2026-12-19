@@ -22,7 +22,8 @@ ManifestDPIAware true
 !define MUI_UNICON "..\icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_NOAUTOCLOSE
-!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchMasar
 !define MUI_FINISHPAGE_RUN_TEXT "Launch Masar"
 
 !insertmacro MUI_PAGE_WELCOME
@@ -56,14 +57,19 @@ Function .onInit
     !insertmacro wails.checkArchitecture
 FunctionEnd
 
+; Started through Explorer, so Masar does not inherit the installer's administrator rights.
+Function LaunchMasar
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${PRODUCT_EXECUTABLE}"'
+FunctionEnd
+
 ; In-app updates run "Masar-Setup.exe /S /RELAUNCH /D=<install dir>".
-; Relaunch Masar unelevated (through Explorer) once the silent update has finished.
+; Relaunch Masar once the silent update has finished.
 Function .onInstSuccess
     ${GetParameters} $R0
     ClearErrors
     ${GetOptions} $R0 "/RELAUNCH" $R1
     IfErrors relaunch_done
-    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${PRODUCT_EXECUTABLE}"'
+    Call LaunchMasar
     relaunch_done:
 FunctionEnd
 
@@ -114,5 +120,8 @@ Section "Uninstall"
     !insertmacro wails.unassociateCustomProtocols
     !insertmacro wails.deleteUninstaller
 
-    RMDir /r "$INSTDIR"
+    ; Only Masar's own files. The folder may hold other files if the user chose an existing one,
+    ; so it is removed only when nothing else is left in it.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    RMDir "$INSTDIR"
 SectionEnd
