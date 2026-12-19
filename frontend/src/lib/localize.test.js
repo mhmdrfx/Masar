@@ -24,6 +24,7 @@ test("DNS, port and certificate failures are explained in both languages", () =>
   const cases = [
     ["the DNS server could not resolve the name", /DNSSEC/, /could not resolve this domain/],
     ["the DNS server did not answer: read udp 1.2.3.4:53: i/o timeout", /لم يرد خادم DNS/, /Try another resolver/],
+    ['the DNS server did not answer: Post "https://dns.google/dns-query": dial tcp: lookup dns.google: no such host', /لم يرد خادم DNS/, /Try another resolver/],
     ['invalid port number "70000" (expected 1..65535)', /غير صحيحة/, /not valid/],
     ["port scan limit exceeded (maximum 256 ports per run)", /256/, /up to 256/],
     ["failed to inspect TLS on a:81: dial tcp: i/o timeout", /لم يرد المضيف/, /did not answer/],

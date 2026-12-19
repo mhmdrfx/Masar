@@ -291,7 +291,8 @@ func parseDNSWireResponse(wire []byte, qtype dnsmessage.Type, latencyMs float64)
 	var p dnsmessage.Parser
 	hdr, err := p.Start(wire)
 	if err != nil {
-		return nil, false, err
+		// Not a DNS message, such as the login page of a public Wi-Fi.
+		return nil, false, fmt.Errorf("%w: %v", errDNSNoAnswer, err)
 	}
 	switch hdr.RCode {
 	case dnsmessage.RCodeSuccess:
@@ -447,37 +448,38 @@ func queryDNSWire(ctx context.Context, client *http.Client, dohURL, udpAddr, qna
 	var wireResp []byte
 
 	if dohURL != "" {
-		req, rErr := http.NewRequestWithContext(ctx, http.MethodPost, dohURL, bytes.NewReader(wireReq))
-		if rErr != nil {
-			return nil, false, rErr
-		}
-		req.Header.Set("Content-Type", "application/dns-message")
-		req.Header.Set("Accept", "application/dns-message")
-		resp, doErr := client.Do(req)
-		if doErr != nil {
-			return nil, false, doErr
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return nil, false, fmt.Errorf("DoH HTTP %d", resp.StatusCode)
-		}
-		wireResp, err = io.ReadAll(io.LimitReader(resp.Body, 64*1024))
-		if err != nil {
-			return nil, false, err
-		}
+		wireResp, err = exchangeDoH(ctx, client, dohURL, wireReq)
 	} else {
 		wireResp, err = exchangeUDP(ctx, udpAddr, wireReq)
 		// The answer was too long for UDP, so the server sent it without the records.
 		if err == nil && wireResp[2]&0x02 != 0 {
 			wireResp, err = exchangeTCP(ctx, udpAddr, wireReq)
 		}
-		if err != nil {
-			return nil, false, fmt.Errorf("%w: %v", errDNSNoAnswer, err)
-		}
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("%w: %v", errDNSNoAnswer, err)
 	}
 
 	latMs := float64(time.Since(start).Microseconds()) / 1000.0
 	return parseDNSWireResponse(wireResp, qtype, latMs)
+}
+
+func exchangeDoH(ctx context.Context, client *http.Client, url string, query []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(query))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/dns-message")
+	req.Header.Set("Accept", "application/dns-message")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("DoH HTTP %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 }
 
 func exchangeUDP(ctx context.Context, addr string, query []byte) ([]byte, error) {

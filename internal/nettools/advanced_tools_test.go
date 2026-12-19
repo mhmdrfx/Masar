@@ -434,3 +434,23 @@ func TestCleanHostAndASCIIName(t *testing.T) {
 		}
 	}
 }
+
+// These reached the Arabic interface as raw English network errors.
+func TestDoHFailuresAreReportedAsNoAnswer(t *testing.T) {
+	reply := func(status int, body string) roundTripFunc {
+		return func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+		}
+	}
+	cases := map[string]roundTripFunc{
+		"blocked":    func(*http.Request) (*http.Response, error) { return nil, errors.New("i/o timeout") },
+		"HTTP error": reply(503, ""),
+		"login page": reply(200, "<html>"),
+	}
+	for name, rt := range cases {
+		_, err := lookupDNSWireWithClient("example.com", "stub", "https://mock.local/dns-query", "", &http.Client{Transport: rt})
+		if !errors.Is(err, errDNSNoAnswer) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}

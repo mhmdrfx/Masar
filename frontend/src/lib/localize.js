@@ -20,6 +20,12 @@ export function localizeErrorMessage(rawErr, lang) {
       ? "يرجى إدخال اسم مضيف صالح أو عنوان IPv4 صحيح."
       : "Please enter a valid host or IPv4 address.";
   }
+  // Before the host name errors: the cause can be that the name of the DNS server was not found.
+  if (lower.includes("dns server did not answer")) {
+    return isAr
+      ? "لم يرد خادم DNS. جرّب خادمًا آخر أو تحقق من الاتصال."
+      : "The DNS server did not answer. Try another resolver or check your connection.";
+  }
   if (lower.includes("failed to resolve host") || lower.includes("no such host")) {
     return isAr
       ? "تعذّر تحويل اسم النطاق إلى عنوان رقمي — يرجى التحقق من صحة كتابة النطاق أو من اتصال الإنترنت."
@@ -85,11 +91,6 @@ export function localizeErrorMessage(rawErr, lang) {
     return isAr
       ? "ردّ خادم DNS بأنه عجز عن حل النطاق. قد تكون خوادم النطاق متوقفة أو توقيع DNSSEC غير صالح."
       : "The DNS server replied that it could not resolve this domain. Its name servers may be down, or its DNSSEC signature may be invalid.";
-  }
-  if (lower.includes("dns server did not answer")) {
-    return isAr
-      ? "لم يرد خادم DNS. جرّب خادمًا آخر أو تحقق من الاتصال."
-      : "The DNS server did not answer. Try another resolver or check your connection.";
   }
   if (lower.includes("port scan limit exceeded")) {
     return isAr ? "الحد الأقصى 256 منفذًا في كل فحص." : "You can scan up to 256 ports at a time.";
