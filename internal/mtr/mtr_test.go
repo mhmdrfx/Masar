@@ -2,6 +2,7 @@ package mtr
 
 import (
 	"encoding/binary"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -231,6 +232,10 @@ func TestEvaluateHealthIsHonestAboutSmallSamplesAndSlowPaths(t *testing.T) {
 	if r := EvaluateHealth(path(20, 19, 20, 1)); r.Severity != "healthy" || r.Score != 78 {
 		t.Errorf("one lost packet must lower the score without an alarm, got %+v", r)
 	}
+	// 44 ms with 10 ms jitter is fine, and one lost packet does not make it slow.
+	if r := EvaluateHealth(path(24, 23, 44, 10.2)); r.Severity != "healthy" || r.Score != 69 {
+		t.Errorf("one lost packet changed the verdict: %+v", r)
+	}
 	if r := EvaluateHealth(path(20, 18, 20, 1)); r.Severity != "critical" {
 		t.Errorf("10%% loss must be critical, got %+v", r)
 	}
@@ -307,21 +312,16 @@ func TestECMPMaxDestTTLRecoveryAndCacheExpiration(t *testing.T) {
 		t.Fatalf("expected secondary ECMP AltIPs [198.51.100.11], got %+v", snap.Hops[2].AltIPs)
 	}
 
-	// Bidirectional maxDestTTL recovery after 2 missed destination sweeps
+	// After two missed rounds the destination is looked for farther away.
 	eng.mu.Lock()
-	eng.maxDestTTL = 5
-	eng.hops[5].reachedDest = true
-	eng.destSeenRound = false
+	eng.noteDestReply(5)
 	eng.mu.Unlock()
-
+	eng.beginSweepRound()
 	if got := eng.beginSweepRound(); got != 5 {
 		t.Fatalf("first missed round should keep limit 5 while waiting confirmation, got %d", got)
 	}
 	if got := eng.beginSweepRound(); got != MaxHops {
 		t.Fatalf("second consecutive missed round must expand maxDestTTL back to %d, got %d", MaxHops, got)
-	}
-	if eng.hops[5].reachedDest {
-		t.Fatalf("expected stale reachedDest flag on hop 5 to be cleared upon route expansion")
 	}
 
 	// Cache expiration enforcement
@@ -371,6 +371,9 @@ func TestEvaluateHealthBlamesOnlyTroubleThatReachesTheDestination(t *testing.T) 
 		{"local loss that reaches the end", []HopStat{hop(1, 24, 2), hop(2, 24, 8), dest(24, 20)}, "critical", 1},
 		{"local delay that reaches the end", []HopStat{hop(1, 30, 70), hop(2, 30, 75), dest(30, 85)}, "critical", 1},
 		{"provider loss that reaches the end", []HopStat{hop(1, 30, 2), hop(2, 24, 8), dest(24, 20)}, "critical", 2},
+		{"local router rarely answers, loss starts later", []HopStat{hop(1, 3, 45), hop(2, 30, 8), hop(4, 24, 18), dest(24, 60)}, "critical", 4},
+		{"local router rarely answers, all else is fine", []HopStat{hop(1, 2, 45), hop(2, 30, 8), dest(29, 60)}, "healthy", 0},
+		{"transit router skips replies, loss is at the end", []HopStat{hop(1, 30, 2), hop(2, 30, 8), hop(3, 12, 9), hop(4, 30, 18), dest(24, 60)}, "critical", 5},
 		{"nothing replies", []HopStat{hop(1, 0, 0), hop(2, 0, 0), dest(0, 0)}, "critical", 1},
 		{"only the destination is silent", []HopStat{hop(1, 30, 2), hop(2, 30, 8), dest(0, 0)}, "critical", 0},
 	}
@@ -380,7 +383,7 @@ func TestEvaluateHealthBlamesOnlyTroubleThatReachesTheDestination(t *testing.T) 
 			t.Errorf("%s: got %+v, want %s at hop %d", c.name, r, c.severity, c.culprit)
 		}
 	}
-	if r := EvaluateHealth(cases[8].hops); r.Score != 0 {
+	if r := EvaluateHealth(cases[len(cases)-1].hops); r.Score != 0 {
 		t.Errorf("a silent destination must not score, got %d", r.Score)
 	}
 }
@@ -412,5 +415,186 @@ func TestLostProbesAreMarkedOnce(t *testing.T) {
 	eng.reapTimeouts()
 	if h := eng.hops[3]; h.sent != 1 || h.received != 1 || len(h.samples) != 1 {
 		t.Errorf("destination sent=%d received=%d samples=%v, want 1, 1 and one reading", h.sent, h.received, h.samples)
+	}
+}
+
+// pathSim runs rounds of a trace in which the destination answers from destAt hops away, or not at
+// all when destAt is 0. Routers always reply.
+type pathSim struct {
+	t   *testing.T
+	eng *Engine
+}
+
+func newPathSim(t *testing.T, target string) pathSim {
+	t.Helper()
+	eng, err := NewEngine(target, nil)
+	if err != nil {
+		t.Fatalf("NewEngine failed: %v", err)
+	}
+	return pathSim{t, eng}
+}
+
+func (p pathSim) round(destAt int, lostTTLs ...int) TraceSnapshot {
+	e := p.eng
+	limit := e.beginSweepRound()
+	type sent struct {
+		seq uint16
+		ttl int
+	}
+	var probes []sent
+	e.mu.Lock()
+	for ttl := 1; ttl <= limit; ttl++ {
+		e.seqCounter++
+		e.inFlight[e.seqCounter] = probeRecord{ttl: ttl, sentAt: time.Now().Add(-20 * time.Millisecond)}
+		e.hops[ttl].sent++
+		probes = append(probes, sent{e.seqCounter, ttl})
+	}
+	e.mu.Unlock()
+	for _, pr := range probes {
+		lost := destAt == 0 && pr.ttl > 4
+		for _, l := range lostTTLs {
+			lost = lost || l == pr.ttl
+		}
+		switch {
+		case lost:
+			e.recordLost(pr.seq)
+		case destAt > 0 && pr.ttl >= destAt:
+			e.recordReply(pr.seq, e.destIP.String(), time.Now(), true)
+		default:
+			e.recordReply(pr.seq, fmt.Sprintf("198.51.100.%d", pr.ttl), time.Now(), false)
+		}
+	}
+	return e.Snapshot()
+}
+
+// Two seconds without a reply used to swap a 9 hop table for one of 19 or 30 hops and back.
+func TestShortOutageKeepsThePathOnScreen(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	for i := 0; i < 30; i++ {
+		if n := len(p.round(9).Hops); n != 9 {
+			t.Fatalf("round %d lists %d hops, want 9", i, n)
+		}
+	}
+	for i := 0; i < 5; i++ {
+		s := p.round(0)
+		if len(s.Hops) != 9 || !s.Hops[8].ReachedDest {
+			t.Fatalf("outage round %d lists %d hops", i, len(s.Hops))
+		}
+	}
+	// The nearest probe is lost in the first round after the outage. That is not a longer route.
+	p.round(9, 9)
+	s := p.round(9)
+	if len(s.Hops) != 9 {
+		t.Fatalf("after the outage: %d hops, want 9", len(s.Hops))
+	}
+	if d := s.Hops[8]; d.Sent != 37 || d.Received != 31 {
+		t.Errorf("destination %d of %d, want 31 of 37", d.Received, d.Sent)
+	}
+}
+
+// When the route really grows, the destination used to stay behind in its old rows with 97% loss.
+func TestLongerRouteMovesTheDestination(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	for i := 0; i < 30; i++ {
+		p.round(9)
+	}
+	var s TraceSnapshot
+	for i := 0; i < 6; i++ {
+		s = p.round(11)
+	}
+	// Routers now answer at 9 and 10, so the destination is missing there and found at 11.
+	if len(s.Hops) != 11 {
+		t.Fatalf("%d hops, want 11", len(s.Hops))
+	}
+	for _, h := range s.Hops {
+		if (h.IP == "203.0.113.9") != (h.Hop == 11) {
+			t.Errorf("hop %d shows %s", h.Hop, h.IP)
+		}
+	}
+	if d := s.Hops[10]; d.LossPercent != 0 {
+		t.Errorf("destination loss %.1f%%, want 0", d.LossPercent)
+	}
+	if s.Health.Severity != "idle" {
+		t.Errorf("a verdict from %d samples of the new route: %+v", s.Hops[10].Sent, s.Health)
+	}
+	if n := len(p.round(7).Hops); n != 7 {
+		t.Errorf("a shorter route lists %d hops, want 7", n)
+	}
+}
+
+func TestFirstRoundListsOnlyHopsThatReplied(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	e := p.eng
+	e.beginSweepRound()
+	for ttl := 1; ttl <= 20; ttl++ {
+		e.hops[ttl].sent++
+		e.inFlight[uint16(ttl)] = probeRecord{ttl: ttl, sentAt: time.Now()}
+	}
+	e.recordReply(1, "192.168.1.1", time.Now(), false)
+	e.recordReply(3, "198.51.100.3", time.Now(), false)
+	if n := len(e.Snapshot().Hops); n != 3 {
+		t.Errorf("%d hops listed, want 3", n)
+	}
+}
+
+// A missing device in the same network used to be reported as a Wi-Fi fault over 30 silent hops.
+func TestSilentNeighbourIsNotALocalNetworkFault(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	p.eng.onLink = true
+	all := make([]int, MaxHops)
+	for i := range all {
+		all[i] = i + 1
+	}
+	var s TraceSnapshot
+	for i := 0; i < MinHealthSamples; i++ {
+		s = p.round(0, all...)
+	}
+	if len(s.Hops) != 1 || s.Health.Status != "Local Device Does Not Reply" || s.Health.CulpritHop != 0 {
+		t.Errorf("%d hops, %+v", len(s.Hops), s.Health)
+	}
+}
+
+// TCP mode guesses where the destination is. A late router reply at that hop corrects the guess.
+func TestRouterReplyMovesTheGuessedTCPDestination(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	e := p.eng
+	e.hybridTCP = true
+	e.beginSweepRound()
+	for i := 0; i < 3; i++ {
+		e.hops[4].sent++
+		e.recordDirectDestSample(4, "203.0.113.9", 20)
+	}
+	e.hops[4].sent++
+	e.inFlight[9] = probeRecord{ttl: 4, sentAt: time.Now()}
+	e.recordReply(9, "198.51.100.4", time.Now(), false)
+	s := e.Snapshot()
+	if len(s.Hops) != 5 || s.Hops[3].IP != "198.51.100.4" || !s.Hops[4].ReachedDest || s.Hops[4].Received != 3 || s.Hops[4].LossPercent != 0 {
+		t.Errorf("got %+v", s.Hops)
+	}
+}
+
+// A provider that drops ICMP at the same moment of each second hid the destination in every round.
+func TestRoundMovesAwayFromAPeriodicGap(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	p.round(12, 9, 10, 11)
+	if !p.eng.shiftRound() {
+		t.Error("a silent hop before the destination must move the second round")
+	}
+	for i := 0; i < 5; i++ {
+		p.round(10)
+	}
+	if p.eng.shiftRound() {
+		t.Error("a steady path must keep its rhythm")
+	}
+	p.round(10, 10)
+	if !p.eng.shiftRound() {
+		t.Error("the round after a miss must move")
+	}
+	// The gap hides 10 to 13 twice in a row. The destination is not at 14.
+	p.round(10, 10)
+	p.round(10, 10, 11, 12, 13)
+	p.round(10, 10, 11, 12, 13)
+	if n := len(p.round(10).Hops); n != 10 {
+		t.Errorf("%d hops, want 10", n)
 	}
 }

@@ -83,3 +83,18 @@ func TestWindowsUnprivilegedLoopbackProbe(t *testing.T) {
 	<-errCh
 	t.Fatalf("expected unprivileged Windows IcmpSendEcho2 to probe 127.0.0.1 cleanly: %+v", eng.Snapshot())
 }
+
+// "Destination host unreachable" from this computer used to be listed as a router on the path.
+func TestUnreachableFromThisDeviceIsNotAHop(t *testing.T) {
+	eng, err := NewEngine("203.0.113.9", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	eng.hops[3].sent = 1
+	eng.inFlight[1] = probeRecord{ttl: 3, sentAt: now}
+	eng.recordWindowsICMPReply(1, "127.0.0.1", ipDestHostUnreach, now, now)
+	if h := eng.hops[3]; h.received != 0 || len(h.samples) != 1 || h.samples[0] != LostSample {
+		t.Errorf("received=%d samples=%v, want one lost probe", h.received, h.samples)
+	}
+}

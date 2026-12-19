@@ -8,9 +8,15 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+
+	"golang.org/x/net/icmp"
 )
 
 const isWindowsHost = false
+
+func listenRouterReplies(network, bindAddr string, _ net.IP) (*icmp.PacketConn, error) {
+	return icmp.ListenPacket(network, bindAddr)
+}
 
 func setSocketTTL(rawConn syscall.RawConn, isIPv6 bool, ttl int) error {
 	var sockErr error

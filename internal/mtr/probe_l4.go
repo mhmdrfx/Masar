@@ -248,6 +248,10 @@ func (e *Engine) receiveL4ICMP(ctx context.Context, conn *icmp.PacketConn, expec
 }
 
 func (e *Engine) runTCPMTR(ctx context.Context) error {
+	if isWindowsHost {
+		// Windows Firewall hides the router replies from a raw socket, even for an administrator.
+		return e.runHybridTCP(ctx)
+	}
 	icmpNet := "ip4:icmp"
 	bindAddr := "0.0.0.0"
 	tcpNet := "tcp4"
@@ -259,9 +263,6 @@ func (e *Engine) runTCPMTR(ctx context.Context) error {
 
 	icmpConn, err := icmp.ListenPacket(icmpNet, bindAddr)
 	if err != nil {
-		if isWindowsHost && isPermissionError(err) {
-			return e.runHybridTCP(ctx)
-		}
 		if isPermissionError(err) {
 			return fmt.Errorf("TCP-MTR intermediate discovery requires elevated privileges (%s): %w", icmpNet, err)
 		}
@@ -392,11 +393,11 @@ func (e *Engine) runHybridTCP(ctx context.Context) error {
 }
 
 func (e *Engine) runTCPDestLoop(ctx context.Context) {
-	// Allow the initial ICMP intermediate sweep ~400ms to reveal transit hops before pinning destination hop TTL.
+	// The place of the destination comes from the routers that reply, so let the first round finish.
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(400 * time.Millisecond):
+	case <-time.After(PacketTimeout):
 	}
 
 	tcpNet := "tcp4"
@@ -407,14 +408,6 @@ func (e *Engine) runTCPDestLoop(ctx context.Context) {
 	destIPStr := e.destIP.String()
 
 	probeOnce := func() {
-		targetTTL := e.pickHybridDestTTL()
-		e.mu.Lock()
-		h, ok := e.hops[targetTTL]
-		if ok {
-			h.sent++
-		}
-		e.mu.Unlock()
-
 		probeCtx, cancel := context.WithTimeout(ctx, PacketTimeout)
 		defer cancel()
 		dialer := net.Dialer{Timeout: PacketTimeout}
@@ -425,16 +418,25 @@ func (e *Engine) runTCPDestLoop(ctx context.Context) {
 			rttMs = 0.05
 		}
 
-		if err == nil || isConnRefused(err) {
-			if conn != nil {
-				_ = conn.Close()
-			}
+		if conn != nil {
+			_ = conn.Close()
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		// Count the probe only now: until it has an answer it would show as a lost packet.
+		replied := err == nil || isConnRefused(err)
+		targetTTL := e.pickHybridDestTTL()
+		e.mu.Lock()
+		h := e.hops[targetTTL]
+		h.sent++
+		if !replied {
+			h.addSample(LostSample)
+		}
+		e.mu.Unlock()
+		if replied {
 			e.recordDirectDestSample(targetTTL, destIPStr, rttMs)
 			e.emitSnapshotImmediate()
-		} else if ok && ctx.Err() == nil {
-			e.mu.Lock()
-			h.addSample(LostSample)
-			e.mu.Unlock()
 		}
 	}
 
@@ -457,8 +459,8 @@ func (e *Engine) pickHybridDestTTL() int {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	if e.hybridDestTTL > 0 && e.hybridDestTTL <= MaxHops {
-		return e.hybridDestTTL
+	if e.destTTL > 0 {
+		return e.destTTL
 	}
 	highestAlive := 0
 	for ttl := 1; ttl <= MaxHops; ttl++ {
@@ -501,7 +503,7 @@ func (e *Engine) runUDPMTR(ctx context.Context) error {
 		bindAddr = "::"
 	}
 
-	icmpConn, err := icmp.ListenPacket(icmpNet, bindAddr)
+	icmpConn, err := listenRouterReplies(icmpNet, bindAddr, e.destIP)
 	if err != nil {
 		if isPermissionError(err) {
 			return fmt.Errorf("UDP-MTR requires Administrator privileges on Windows or CAP_NET_RAW on Linux/macOS to receive ICMP Time-Exceeded replies (try ICMP or TCP mode): %w", err)

@@ -13,7 +13,8 @@ export const isSilent = (h) => !h.received;
 export const destinationOf = (hops) =>
   hops.find((h) => h.reachedDest) || hops[hops.length - 1] || null;
 
-export const samplesOf = (hops) => hops.reduce((n, h) => Math.max(n, h.sent || 0), 0);
+// Same count as EvaluateHealth: the destination, which is the last hop in the list.
+export const samplesOf = (hops) => hops[hops.length - 1]?.sent || 0;
 
 const lostCount = (h) => Math.max(0, (h.sent || 0) - (h.received || 0));
 
@@ -91,6 +92,25 @@ export function pathVerdict({ snapshot, running, lang }) {
     : "";
   const level = health.severity === "critical" ? BAD : health.severity === "warning" ? WARN : GOOD;
 
+  if (st.includes("Local Device")) {
+    return {
+      level: BAD,
+      title: ar ? "الجهاز لا يرد" : "The device does not reply",
+      detail: ar
+        ? "الجهاز ضمن شبكتك المحلية. قد يكون مطفأً، أو عنوانه مختلف، أو يحجب هذا الفحص."
+        : "It is in your local network. It may be off, have another address, or block this check.",
+    };
+  }
+  // Many networks never answer UDP probes, so their silence does not prove a fault.
+  if (hops.every(isSilent) && snapshot.protocol?.startsWith("UDP")) {
+    return {
+      level: WARN,
+      title: ar ? "لا رد على فحص UDP" : "No reply to the UDP check",
+      detail: ar
+        ? "كثير من الشبكات تحجب هذا النوع من الفحص، فلا يدل ذلك على عطل. جرّب ICMP."
+        : "Many networks block this kind of check, so this does not mean there is a fault. Try ICMP.",
+    };
+  }
   if (hops.every(isSilent)) {
     return {
       level: BAD,

@@ -721,7 +721,10 @@ main {
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 26px;
+  gap: 6px 20px;
+}
+.facts > div {
+  min-width: 66px; /* room for "99.9 ms", so a new digit does not move the row */
 }
 .facts dt {
   font-size: 13px;
