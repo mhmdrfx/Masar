@@ -168,7 +168,11 @@ masar/
 ## 🔏 Code Signing & Privacy Policy
 
 ### Code Signing Policy
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Masar is not digitally signed yet, so Windows may warn about an unknown publisher when you run the installer. To check that your download is the published file, compare the output of this command with `Masar-Setup.exe.sha256` on the release page:
+
+```powershell
+(Get-FileHash .\Masar-Setup.exe).Hash
+```
 
 - **Committers and reviewers:** [@mhmdrfx](https://github.com/mhmdrfx)
 - **Approvers:** [@mhmdrfx](https://github.com/mhmdrfx)
@@ -331,7 +335,12 @@ masar/
 ## 🔏 سياسة التوقيع الرقمي والخصوصية
 
 ### سياسة التوقيع الرقمي (<bdi>Code Signing</bdi>)
-توقيع الكود المجاني مقدم من [<bdi>SignPath.io</bdi>](https://about.signpath.io) والشهادة من [<bdi>SignPath Foundation</bdi>](https://signpath.org).
+برنامج مسار غير موقّع رقميًا حتى الآن، لذلك قد يحذرك ويندوز من ناشر غير معروف عند تشغيل المثبّت. للتأكد من أن الملف الذي نزّلته هو الملف المنشور، قارن ناتج هذا الأمر بملف <bdi>`Masar-Setup.exe.sha256`</bdi> في صفحة الإصدار:
+
+```powershell
+(Get-FileHash .\Masar-Setup.exe).Hash
+```
+
 * **المساهمون والمراجعون والمعتمدون:** [<bdi>@mhmdrfx</bdi>](https://github.com/mhmdrfx)
 * تُبنى جميع ملفات الإصدار الرسمية (<bdi>Masar-Setup.exe</bdi>) حصرياً عبر مسار النشر المؤتمت على GitHub Actions ([<bdi>`release.yml`</bdi>](.github/workflows/release.yml)) من هذا المستودع العام.
 
