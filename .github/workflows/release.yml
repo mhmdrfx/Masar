@@ -90,7 +90,8 @@ jobs:
             throw "Installer build\bin\Masar-Setup.exe was not generated."
           }
           $hash = (Get-FileHash "build\bin\Masar-Setup.exe" -Algorithm SHA256).Hash.ToLower()
-          "$hash  Masar-Setup.exe" | Out-File -FilePath "build\bin\Masar-Setup.exe.sha256" -Encoding ascii
+          # A Unix line ending: sha256sum in the next job reads a carriage return as part of the name.
+          "$hash  Masar-Setup.exe`n" | Out-File -FilePath "build\bin\Masar-Setup.exe.sha256" -Encoding ascii -NoNewline
 
       - name: Keep the installer for the next job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
