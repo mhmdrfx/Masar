@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
+	"golang.org/x/net/idna"
 )
 
 // TLSCertReport describes the live TLS handshake and X.509 certificate chain metadata.
@@ -42,7 +44,48 @@ type TLSCertReport struct {
 const (
 	dohTimeout    = 3500 * time.Millisecond
 	maxCustomPort = 256
+	// A lost UDP packet would otherwise drop a record type from the result without a word.
+	dnsResendAfter = 1200 * time.Millisecond
+	typeCAA        = dnsmessage.Type(257) // RFC 8659
 )
+
+var (
+	errNoSuchName       = errors.New("the domain does not exist")
+	errDNSServerFailure = errors.New("the DNS server could not resolve the name")
+	errDNSNoAnswer      = errors.New("the DNS server did not answer")
+)
+
+// cleanHost takes the host, and the port if there is one, out of what the user typed or pasted.
+func cleanHost(raw string) (host string, port int) {
+	host = strings.TrimSpace(raw)
+	if i := strings.Index(host, "://"); i != -1 {
+		host = host[i+3:]
+	}
+	if i := strings.IndexAny(host, "/?#"); i != -1 {
+		host = host[:i]
+	}
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		host = h
+		if n, err := strconv.Atoi(p); err == nil && n > 0 && n <= 65535 {
+			port = n
+		}
+	}
+	return strings.Trim(strings.TrimSpace(host), "[]"), port
+}
+
+// asciiName gives the form DNS uses for a name in Arabic or another script. Other names stay as
+// they are, because records such as _dmarc.example.com are not valid host names.
+func asciiName(name string) string {
+	for i := 0; i < len(name); i++ {
+		if name[i] >= 0x80 {
+			if ascii, err := idna.Lookup.ToASCII(name); err == nil {
+				return ascii
+			}
+			break
+		}
+	}
+	return name
+}
 
 var dohHTTPClient = &http.Client{
 	Timeout: dohTimeout,
@@ -250,6 +293,13 @@ func parseDNSWireResponse(wire []byte, qtype dnsmessage.Type, latencyMs float64)
 	if err != nil {
 		return nil, false, err
 	}
+	switch hdr.RCode {
+	case dnsmessage.RCodeSuccess:
+	case dnsmessage.RCodeNameError:
+		return nil, hdr.AuthenticData, errNoSuchName
+	default:
+		return nil, hdr.AuthenticData, errDNSServerFailure
+	}
 	if err := p.SkipAllQuestions(); err != nil {
 		return nil, hdr.AuthenticData, err
 	}
@@ -310,26 +360,36 @@ func readDNSRecordValue(p *dnsmessage.Parser, t dnsmessage.Type) (string, error)
 		return strings.TrimSuffix(r.NS.String(), "."), err
 	case dnsmessage.TypeMX:
 		r, err := p.MXResource()
-		return fmt.Sprintf("%s (Pref %d)", strings.TrimSuffix(r.MX.String(), "."), r.Pref), err
+		return mxValue(r.Pref, strings.TrimSuffix(r.MX.String(), ".")), err
 	case dnsmessage.TypeTXT:
 		r, err := p.TXTResource()
 		return strings.Join(r.TXT, ""), err
 	case dnsmessage.TypeSOA:
 		r, err := p.SOAResource()
-		return fmt.Sprintf("%s %s (serial %d, refresh %ds)", strings.TrimSuffix(r.NS.String(), "."), strings.TrimSuffix(r.MBox.String(), "."), r.Serial, r.Refresh), err
-	case dnsmessage.Type(257): // RFC 8659 CAA
+		return soaValue(strings.TrimSuffix(r.NS.String(), "."), strings.TrimSuffix(r.MBox.String(), "."), r.Serial, r.Refresh), err
+	case typeCAA:
 		r, err := p.UnknownResource()
 		if err != nil {
 			return "", err
 		}
-		if len(r.Data) < 2 || len(r.Data) < 2+int(r.Data[1]) {
-			return "invalid CAA record", nil
-		}
-		tagEnd := 2 + int(r.Data[1])
-		return fmt.Sprintf("%d %s %q", r.Data[0], r.Data[2:tagEnd], r.Data[tagEnd:]), nil
+		return caaValue(r.Data), nil
 	default:
 		return "", fmt.Errorf("unsupported DNS record type %d", t)
 	}
+}
+
+func mxValue(pref uint16, host string) string { return fmt.Sprintf("%d %s", pref, host) }
+
+func soaValue(primary, admin string, serial, refresh uint32) string {
+	return fmt.Sprintf("%s %s (serial %d, refresh %ds)", primary, admin, serial, refresh)
+}
+
+func caaValue(data []byte) string {
+	if len(data) < 2 || len(data) < 2+int(data[1]) {
+		return "invalid CAA record"
+	}
+	tagEnd := 2 + int(data[1])
+	return fmt.Sprintf("%d %s %q", data[0], data[2:tagEnd], data[tagEnd:])
 }
 
 func qtypeLabel(t dnsmessage.Type) string {
@@ -350,7 +410,7 @@ func qtypeLabel(t dnsmessage.Type) string {
 		return "TXT"
 	case dnsmessage.TypeSOA:
 		return "SOA"
-	case dnsmessage.Type(257):
+	case typeCAA:
 		return "CAA"
 	default:
 		return fmt.Sprintf("TYPE%d", t)
@@ -406,58 +466,118 @@ func queryDNSWire(ctx context.Context, client *http.Client, dohURL, udpAddr, qna
 			return nil, false, err
 		}
 	} else {
-		conn, dErr := (&net.Dialer{Timeout: dohTimeout}).DialContext(ctx, "udp", udpAddr)
-		if dErr != nil {
-			return nil, false, dErr
+		wireResp, err = exchangeUDP(ctx, udpAddr, wireReq)
+		// The answer was too long for UDP, so the server sent it without the records.
+		if err == nil && wireResp[2]&0x02 != 0 {
+			wireResp, err = exchangeTCP(ctx, udpAddr, wireReq)
 		}
-		defer conn.Close()
-		_ = conn.SetDeadline(time.Now().Add(dohTimeout))
-		if _, wErr := conn.Write(wireReq); wErr != nil {
-			return nil, false, wErr
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: %v", errDNSNoAnswer, err)
 		}
-		buf := make([]byte, 4096)
-		n, rErr := conn.Read(buf)
-		if rErr != nil {
-			return nil, false, rErr
-		}
-		wireResp = buf[:n]
 	}
 
 	latMs := float64(time.Since(start).Microseconds()) / 1000.0
 	return parseDNSWireResponse(wireResp, qtype, latMs)
 }
 
+func exchangeUDP(ctx context.Context, addr string, query []byte) ([]byte, error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, "udp", addr)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	if _, err := conn.Write(query); err != nil {
+		return nil, err
+	}
+	start := time.Now()
+	resent := false
+	_ = conn.SetReadDeadline(start.Add(dnsResendAfter))
+	buf := make([]byte, 4096)
+	for {
+		n, err := conn.Read(buf)
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() && !resent {
+			resent = true
+			_ = conn.SetReadDeadline(start.Add(dohTimeout))
+			if _, err := conn.Write(query); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		// 12 bytes is a DNS header. A reply to another query has another id.
+		if n >= 12 && bytes.Equal(buf[:2], query[:2]) {
+			return buf[:n], nil
+		}
+	}
+}
+
+func exchangeTCP(ctx context.Context, addr string, query []byte) ([]byte, error) {
+	conn, err := (&net.Dialer{Timeout: dohTimeout}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(dohTimeout))
+	if _, err := conn.Write(append(binary.BigEndian.AppendUint16(nil, uint16(len(query))), query...)); err != nil {
+		return nil, err
+	}
+	var size [2]byte
+	if _, err := io.ReadFull(conn, size[:]); err != nil {
+		return nil, err
+	}
+	reply := make([]byte, binary.BigEndian.Uint16(size[:]))
+	_, err = io.ReadFull(conn, reply)
+	return reply, err
+}
+
 // LookupDNSWithOptions resolves DNS records using System resolver, custom UDP upstream, or DNS-over-HTTPS (RFC 8484).
 func LookupDNSWithOptions(rawTarget, resolverChoice string, useDoH bool) (DNSReport, error) {
-	target := strings.TrimSpace(rawTarget)
-	target = strings.TrimPrefix(target, "https://")
-	target = strings.TrimPrefix(target, "http://")
-	if idx := strings.IndexByte(target, '/'); idx != -1 {
-		target = target[:idx]
-	}
-	if h, _, err := net.SplitHostPort(target); err == nil {
-		target = h
-	}
-	target = strings.Trim(strings.TrimSpace(target), "[]")
+	target, _ := cleanHost(rawTarget)
 	if target == "" {
-		return DNSReport{}, errors.New("domain or IP target cannot be empty")
+		return DNSReport{}, errors.New("please enter a valid domain name or IP address")
 	}
 
 	displayResolver, dohURL, udpAddr := resolveUpstreamConfig(resolverChoice, useDoH)
 	if dohURL == "" && udpAddr == "" {
-		rep, err := LookupDNS(target)
-		if err != nil {
-			return rep, err
-		}
-		rep.Resolver = displayResolver
-		rep.UseDoH = false
-		return rep, nil
+		return lookupDNS(target, displayResolver, func(ctx context.Context, qname string, qt dnsmessage.Type) ([]DNSRecordItem, bool, error) {
+			type result struct {
+				items []DNSRecordItem
+				err   error
+			}
+			// Windows cannot cancel this call, so stop waiting for it instead.
+			done := make(chan result, 1)
+			go func() {
+				items, err := querySystemDNS(qname, qt)
+				done <- result{items, err}
+			}()
+			select {
+			case r := <-done:
+				return r.items, false, r.err
+			case <-ctx.Done():
+				return nil, false, errDNSNoAnswer
+			}
+		})
 	}
 
 	return lookupDNSWireWithClient(target, displayResolver, dohURL, udpAddr, dohHTTPClient)
 }
 
 func lookupDNSWireWithClient(target, displayResolver, dohURL, udpAddr string, client *http.Client) (DNSReport, error) {
+	rep, err := lookupDNS(target, displayResolver, func(ctx context.Context, qname string, qt dnsmessage.Type) ([]DNSRecordItem, bool, error) {
+		return queryDNSWire(ctx, client, dohURL, udpAddr, qname, qt)
+	})
+	rep.UseDoH = dohURL != ""
+	return rep, err
+}
+
+type dnsQuery func(ctx context.Context, qname string, qtype dnsmessage.Type) (items []DNSRecordItem, authentic bool, err error)
+
+// lookupDNS asks for every record type at once. A type that gets no answer is reported as such,
+// so it is not mistaken for a record that does not exist.
+func lookupDNS(target, displayResolver string, query dnsQuery) (DNSReport, error) {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -472,7 +592,7 @@ func lookupDNSWireWithClient(target, displayResolver, dohURL, udpAddr string, cl
 		qname = rev
 		queryTypes = []dnsmessage.Type{dnsmessage.TypePTR}
 	} else {
-		qname = target
+		qname = asciiName(target)
 		queryTypes = []dnsmessage.Type{
 			dnsmessage.TypeA,
 			dnsmessage.TypeAAAA,
@@ -481,7 +601,7 @@ func lookupDNSWireWithClient(target, displayResolver, dohURL, udpAddr string, cl
 			dnsmessage.TypeNS,
 			dnsmessage.TypeTXT,
 			dnsmessage.TypeSOA,
-			dnsmessage.Type(257), // CAA
+			typeCAA,
 		}
 	}
 
@@ -490,23 +610,29 @@ func lookupDNSWireWithClient(target, displayResolver, dohURL, udpAddr string, cl
 	records := make([]DNSRecordItem, 0, 12)
 	seen := make(map[string]struct{})
 	dnssecValidated := false
-	anySuccess := false
+	answered, missing := 0, 0
+	var unanswered []string
 	var firstErr error
 
 	for _, qt := range queryTypes {
 		wg.Add(1)
 		go func(t dnsmessage.Type) {
 			defer wg.Done()
-			items, ad, qErr := queryDNSWire(ctx, client, dohURL, udpAddr, qname, t)
+			items, ad, qErr := query(ctx, qname, t)
 			mu.Lock()
 			defer mu.Unlock()
+			if errors.Is(qErr, errNoSuchName) {
+				missing++
+				return
+			}
 			if qErr != nil {
+				unanswered = append(unanswered, qtypeLabel(t))
 				if firstErr == nil {
 					firstErr = qErr
 				}
 				return
 			}
-			anySuccess = true
+			answered++
 			if ad && len(items) > 0 {
 				dnssecValidated = true
 			}
@@ -522,13 +648,20 @@ func lookupDNSWireWithClient(target, displayResolver, dohURL, udpAddr string, cl
 	}
 	wg.Wait()
 
-	if !anySuccess && firstErr != nil {
+	if answered+missing == 0 && firstErr != nil {
 		return DNSReport{}, firstErr
+	}
+
+	// Servers can say "no such name" for one type and answer another; then the name exists.
+	notFound := missing > 0 && answered == 0
+	if notFound {
+		unanswered = nil
 	}
 
 	typeOrder := map[string]int{
 		"A": 1, "AAAA": 2, "CNAME": 3, "PTR": 4, "MX": 5, "NS": 6, "TXT": 7, "SOA": 8, "CAA": 9,
 	}
+	sort.Slice(unanswered, func(i, j int) bool { return typeOrder[unanswered[i]] < typeOrder[unanswered[j]] })
 	sort.Slice(records, func(i, j int) bool {
 		oi, okI := typeOrder[records[i].Type]
 		oj, okJ := typeOrder[records[j].Type]
@@ -548,49 +681,32 @@ func lookupDNSWireWithClient(target, displayResolver, dohURL, udpAddr string, cl
 	return DNSReport{
 		Target:          target,
 		Resolver:        displayResolver,
-		UseDoH:          dohURL != "",
 		DNSSECValidated: dnssecValidated,
 		QueryTimeMs:     round1(elapsedMs),
 		Records:         records,
 		CheckedAt:       time.Now().Format("15:04:05"),
+		NotFound:        notFound,
+		Unanswered:      unanswered,
 	}, nil
 }
 
 // InspectTLS dials host:port over TLS and extracts protocol, cipher, SANs, expiry, and verification chain status.
 func InspectTLS(rawHost string, port int) (TLSCertReport, error) {
-	host := strings.TrimSpace(rawHost)
-	host = strings.TrimPrefix(host, "https://")
-	host = strings.TrimPrefix(host, "http://")
-	if idx := strings.IndexByte(host, '/'); idx != -1 {
-		host = host[:idx]
+	host, typedPort := cleanHost(rawHost)
+	if port <= 0 {
+		port = typedPort
 	}
-	if h, pStr, err := net.SplitHostPort(host); err == nil {
-		host = h
-		if port <= 0 {
-			if p, pErr := strconv.Atoi(pStr); pErr == nil && p > 0 && p <= 65535 {
-				port = p
-			}
-		}
-	}
-	host = strings.Trim(strings.TrimSpace(host), "[]")
 	if host == "" {
-		return TLSCertReport{}, errors.New("TLS target host cannot be empty")
+		return TLSCertReport{}, errors.New("please enter a valid host or IPv4 address")
 	}
 	if port <= 0 || port > 65535 {
 		port = 443
 	}
 
-	addr := net.JoinHostPort(host, strconv.Itoa(port))
-	dialer := &net.Dialer{Timeout: 4 * time.Second}
-	start := time.Now()
-	conn, err := tls.DialWithDialer(dialer, "tcp", addr, &tls.Config{
-		ServerName: host,
-		MinVersion: tls.VersionTLS10,
-	})
+	name := asciiName(host)
+	addr := net.JoinHostPort(name, strconv.Itoa(port))
+	state, hsMs, err := tlsHandshake(addr, &tls.Config{ServerName: name, MinVersion: tls.VersionTLS10})
 	if err == nil {
-		hsMs := float64(time.Since(start).Microseconds()) / 1000.0
-		state := conn.ConnectionState()
-		_ = conn.Close()
 		return buildTLSCertReportFromState(host, port, state, hsMs, true, ""), nil
 	}
 
@@ -599,22 +715,31 @@ func InspectTLS(rawHost string, port int) (TLSCertReport, error) {
 	var hostErr x509.HostnameError
 	if errors.As(err, &certErr) || errors.As(err, &unknownAuthErr) || errors.As(err, &hostErr) || strings.Contains(strings.ToLower(err.Error()), "x509:") {
 		verifyErrMsg := err.Error()
-		start2 := time.Now()
-		unverifiedConn, err2 := tls.DialWithDialer(dialer, "tcp", addr, &tls.Config{
-			ServerName:         host,
-			MinVersion:         tls.VersionTLS10,
-			InsecureSkipVerify: true,
-		})
+		state, hsMs, err2 := tlsHandshake(addr, &tls.Config{ServerName: name, MinVersion: tls.VersionTLS10, InsecureSkipVerify: true})
 		if err2 != nil {
 			return TLSCertReport{}, fmt.Errorf("TLS handshake to %s failed: %w", addr, err)
 		}
-		hsMs := float64(time.Since(start2).Microseconds()) / 1000.0
-		state := unverifiedConn.ConnectionState()
-		_ = unverifiedConn.Close()
 		return buildTLSCertReportFromState(host, port, state, hsMs, false, verifyErrMsg), nil
 	}
 
 	return TLSCertReport{}, fmt.Errorf("failed to inspect TLS on %s: %w", addr, err)
+}
+
+// tlsHandshake times the TLS exchange alone, without the name lookup and the TCP connection.
+func tlsHandshake(addr string, cfg *tls.Config) (tls.ConnectionState, float64, error) {
+	const limit = 4 * time.Second
+	raw, err := net.DialTimeout("tcp", addr, limit)
+	if err != nil {
+		return tls.ConnectionState{}, 0, err
+	}
+	defer raw.Close()
+	_ = raw.SetDeadline(time.Now().Add(limit))
+	conn := tls.Client(raw, cfg)
+	start := time.Now()
+	if err := conn.Handshake(); err != nil {
+		return tls.ConnectionState{}, 0, err
+	}
+	return conn.ConnectionState(), float64(time.Since(start).Microseconds()) / 1000.0, nil
 }
 
 func buildTLSCertReportFromState(host string, port int, state tls.ConnectionState, handshakeMs float64, verified bool, verifyErr string) TLSCertReport {

@@ -13,9 +13,11 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -37,6 +39,10 @@ type DNSReport struct {
 	QueryTimeMs     float64         `json:"queryTimeMs"`
 	Records         []DNSRecordItem `json:"records"`
 	CheckedAt       string          `json:"checkedAt"`
+	// NotFound is set when the resolver says that the name does not exist.
+	NotFound bool `json:"notFound,omitempty"`
+	// Unanswered lists the record types the resolver gave no usable answer for. They may exist.
+	Unanswered []string `json:"unanswered,omitempty"`
 }
 
 // PortResult represents the status and TCP handshake latency of a single port.
@@ -157,149 +163,14 @@ func DefaultScanPorts() []int {
 	return []int{21, 22, 25, 53, 80, 110, 143, 443, 445, 993, 995, 1433, 3306, 3389, 5432, 6379, 8080, 8443}
 }
 
-// LookupDNS performs concurrent DNS lookups (A, AAAA, CNAME, MX, NS, TXT, PTR).
+// LookupDNS looks up every record type with the resolver Windows uses.
 func LookupDNS(rawTarget string) (DNSReport, error) {
-	target := strings.TrimSpace(rawTarget)
-	target = strings.TrimPrefix(target, "https://")
-	target = strings.TrimPrefix(target, "http://")
-	if idx := strings.IndexByte(target, '/'); idx != -1 {
-		target = target[:idx]
-	}
-	// Strip port if user accidentally entered host:port
-	if h, _, err := net.SplitHostPort(target); err == nil {
-		target = h
-	}
-	target = strings.TrimSpace(target)
-	if target == "" {
-		return DNSReport{}, errors.New("please enter a valid domain name or IP address")
-	}
-
-	start := time.Now()
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	defer cancel()
-
-	var mu sync.Mutex
-	records := make([]DNSRecordItem, 0, 16)
-	addRec := func(t, v string, latMs float64) {
-		mu.Lock()
-		records = append(records, DNSRecordItem{
-			Type:      t,
-			Value:     v,
-			LatencyMs: round1(latMs),
-		})
-		mu.Unlock()
-	}
-
-	if parsedIP := net.ParseIP(target); parsedIP != nil {
-		q0 := time.Now()
-		names, err := net.DefaultResolver.LookupAddr(ctx, target)
-		qMs := float64(time.Since(q0).Microseconds()) / 1000.0
-		if err == nil {
-			for _, n := range names {
-				addRec("PTR", strings.TrimSuffix(n, "."), qMs)
-			}
-		}
-	} else {
-		var wg sync.WaitGroup
-
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			q0 := time.Now()
-			ips, err := net.DefaultResolver.LookupIPAddr(ctx, target)
-			qMs := float64(time.Since(q0).Microseconds()) / 1000.0
-			if err == nil {
-				for _, ip := range ips {
-					if ip.IP.To4() != nil {
-						addRec("A", ip.IP.String(), qMs)
-					} else {
-						addRec("AAAA", ip.IP.String(), qMs)
-					}
-				}
-			}
-		}()
-
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			q0 := time.Now()
-			cname, err := net.DefaultResolver.LookupCNAME(ctx, target)
-			qMs := float64(time.Since(q0).Microseconds()) / 1000.0
-			if err == nil && cname != "" && strings.TrimSuffix(cname, ".") != target {
-				addRec("CNAME", strings.TrimSuffix(cname, "."), qMs)
-			}
-		}()
-
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			q0 := time.Now()
-			mxs, err := net.DefaultResolver.LookupMX(ctx, target)
-			qMs := float64(time.Since(q0).Microseconds()) / 1000.0
-			if err == nil {
-				for _, mx := range mxs {
-					addRec("MX", fmt.Sprintf("%d %s", mx.Pref, strings.TrimSuffix(mx.Host, ".")), qMs)
-				}
-			}
-		}()
-
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			q0 := time.Now()
-			nss, err := net.DefaultResolver.LookupNS(ctx, target)
-			qMs := float64(time.Since(q0).Microseconds()) / 1000.0
-			if err == nil {
-				for _, ns := range nss {
-					addRec("NS", strings.TrimSuffix(ns.Host, "."), qMs)
-				}
-			}
-		}()
-
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			q0 := time.Now()
-			txts, err := net.DefaultResolver.LookupTXT(ctx, target)
-			qMs := float64(time.Since(q0).Microseconds()) / 1000.0
-			if err == nil {
-				for _, txt := range txts {
-					addRec("TXT", txt, qMs)
-				}
-			}
-		}()
-
-		wg.Wait()
-	}
-
-	elapsedMs := float64(time.Since(start).Microseconds()) / 1000.0
-	sort.Slice(records, func(i, j int) bool {
-		if records[i].Type == records[j].Type {
-			return records[i].Value < records[j].Value
-		}
-		return records[i].Type < records[j].Type
-	})
-
-	return DNSReport{
-		Target:      target,
-		QueryTimeMs: round1(elapsedMs),
-		Records:     records,
-		CheckedAt:   time.Now().Format("15:04:05"),
-	}, nil
+	return LookupDNSWithOptions(rawTarget, "system", false)
 }
 
 // ScanPorts concurrently probes TCP ports on host and measures connection handshake latency.
 func ScanPorts(rawHost string, ports []int) (PortScanReport, error) {
-	host := strings.TrimSpace(rawHost)
-	host = strings.TrimPrefix(host, "https://")
-	host = strings.TrimPrefix(host, "http://")
-	if idx := strings.IndexByte(host, '/'); idx != -1 {
-		host = host[:idx]
-	}
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	host = strings.TrimSpace(host)
+	host, _ := cleanHost(rawHost)
 	if host == "" {
 		return PortScanReport{}, errors.New("please enter a valid host or IPv4 address")
 	}
@@ -317,7 +188,7 @@ func ScanPorts(rawHost string, ports []int) (PortScanReport, error) {
 			}
 			seen[p] = struct{}{}
 			validPorts = append(validPorts, p)
-			if len(validPorts) >= 128 {
+			if len(validPorts) >= maxCustomPort {
 				break
 			}
 		}
@@ -332,7 +203,7 @@ func ScanPorts(rawHost string, ports []int) (PortScanReport, error) {
 
 	resolvedIP := host
 	if net.ParseIP(host) == nil {
-		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, asciiName(host))
 		if err != nil || len(addrs) == 0 {
 			return PortScanReport{}, fmt.Errorf("failed to resolve host %q", host)
 		}
@@ -346,46 +217,7 @@ func ScanPorts(rawHost string, ports []int) (PortScanReport, error) {
 	}
 
 	start := time.Now()
-	results := make([]PortResult, len(ports))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 20)
-
-	for i, p := range ports {
-		wg.Add(1)
-		go func(idx, port int) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-
-			svc := commonPortServices[port]
-			if svc == "" {
-				svc = "TCP"
-			}
-
-			t0 := time.Now()
-			addr := net.JoinHostPort(resolvedIP, fmt.Sprintf("%d", port))
-			conn, err := net.DialTimeout("tcp", addr, 850*time.Millisecond)
-			if err == nil {
-				_ = conn.Close()
-				rtt := float64(time.Since(t0).Microseconds()) / 1000.0
-				results[idx] = PortResult{
-					Port:      port,
-					Service:   svc,
-					State:     "open",
-					LatencyMs: round1(rtt),
-				}
-			} else {
-				results[idx] = PortResult{
-					Port:      port,
-					Service:   svc,
-					State:     classifyPortDialError(err),
-					LatencyMs: 0,
-				}
-			}
-		}(i, p)
-	}
-
-	wg.Wait()
+	results := probePorts(ports, func(port int) (string, float64) { return dialPort(resolvedIP, port) })
 
 	openCount := 0
 	for _, r := range results {
@@ -404,18 +236,84 @@ func ScanPorts(rawHost string, ports []int) (PortScanReport, error) {
 	}, nil
 }
 
+// probePorts asks every port at once. Routers and firewalls limit how many refusals they send per
+// second, so part of a busy scan stays silent and the result would change from run to run. When a
+// host does refuse some ports, the silent ones are asked again, fewer at a time.
+func probePorts(ports []int, dial func(port int) (state string, ms float64)) []PortResult {
+	results := make([]PortResult, len(ports))
+	all := make([]int, len(ports))
+	for i, p := range ports {
+		svc := commonPortServices[p]
+		if svc == "" {
+			svc = "TCP"
+		}
+		results[i] = PortResult{Port: p, Service: svc}
+		all[i] = i
+	}
+	ask := func(indexes []int, workers int) {
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, workers)
+		for _, i := range indexes {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				state, ms := dial(results[i].Port)
+				results[i].State, results[i].LatencyMs = state, round1(ms)
+			}(i)
+		}
+		wg.Wait()
+	}
+
+	ask(all, portScanWorkers)
+	for pass := 0; pass < 2; pass++ {
+		silent := make([]int, 0, len(results))
+		refused := false
+		for i, r := range results {
+			refused = refused || r.State == "closed"
+			if r.State == "filtered" {
+				silent = append(silent, i)
+			}
+		}
+		if !refused || len(silent) == 0 {
+			break
+		}
+		ask(silent, max(portRetryWorkers, (len(silent)+3)/4))
+	}
+	return results
+}
+
+func dialPort(ip string, port int) (string, float64) {
+	start := time.Now()
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, strconv.Itoa(port)), portTimeout)
+	if err != nil {
+		return classifyPortDialError(err), 0
+	}
+	ms := float64(time.Since(start).Microseconds()) / 1000.0
+	_ = conn.Close()
+	return "open", ms
+}
+
+// Windows asks a port that refuses twice more, half a second apart, and reports the refusal only
+// after about two seconds. With a shorter limit every closed port on the network looks filtered.
+const (
+	portTimeout      = 3 * time.Second
+	portScanWorkers  = 64
+	portRetryWorkers = 6
+)
+
+// classifyPortDialError calls a port closed only when the host refused the connection. Anything
+// else, such as silence or no route, does not show what the port does.
 func classifyPortDialError(err error) string {
-	if err == nil {
+	const wsaConnRefused = syscall.Errno(10061)
+	switch {
+	case err == nil:
 		return "open"
+	case errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, wsaConnRefused):
+		return "closed"
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "filtered"
-	}
-	var netErr net.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
-		return "filtered"
-	}
-	return "closed"
+	return "filtered"
 }
 
 type edgeStatInternal struct {

@@ -8,10 +8,14 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
+	"errors"
 	"io"
 	"math/big"
 	"net"
 	"net/http"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -255,10 +259,178 @@ func TestParseDNSWireResponseMalformedRecord(t *testing.T) {
 		}
 	}
 
-	if r := parse(wire); r.err != nil || len(r.items) != 1 || r.items[0].Value != "mail.example.com (Pref 10)" {
+	if r := parse(wire); r.err != nil || len(r.items) != 1 || r.items[0].Value != "10 mail.example.com" {
 		t.Fatalf("got %+v, want only the valid record", r)
 	}
 	if r := parse(wire[:len(wire)-4]); r.err == nil || len(r.items) != 0 {
 		t.Fatalf("got %+v for a reply that was cut short, want an error", r)
+	}
+}
+
+// dnsStub answers over UDP and TCP on one local port. answer returns nil to stay silent.
+func dnsStub(t *testing.T, answer func(tcp bool, q dnsmessage.Question) *dnsmessage.Message) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skipf("local listener unavailable: %v", err)
+	}
+	pc, err := net.ListenPacket("udp", ln.Addr().String())
+	if err != nil {
+		ln.Close()
+		t.Skipf("local UDP port unavailable: %v", err)
+	}
+	t.Cleanup(func() { ln.Close(); pc.Close() })
+
+	reply := func(tcp bool, query []byte) []byte {
+		var p dnsmessage.Parser
+		hdr, err := p.Start(query)
+		if err != nil {
+			return nil
+		}
+		q, err := p.Question()
+		if err != nil {
+			return nil
+		}
+		msg := answer(tcp, q)
+		if msg == nil {
+			return nil
+		}
+		msg.ID, msg.Response, msg.Questions = hdr.ID, true, []dnsmessage.Question{q}
+		wire, err := msg.Pack()
+		if err != nil {
+			return nil
+		}
+		return wire
+	}
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, from, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			if wire := reply(false, buf[:n]); wire != nil {
+				_, _ = pc.WriteTo(wire, from)
+			}
+		}
+	}()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				var size [2]byte
+				if _, err := io.ReadFull(conn, size[:]); err != nil {
+					return
+				}
+				query := make([]byte, binary.BigEndian.Uint16(size[:]))
+				if _, err := io.ReadFull(conn, query); err != nil {
+					return
+				}
+				wire := reply(true, query)
+				_, _ = conn.Write(append(binary.BigEndian.AppendUint16(nil, uint16(len(wire))), wire...))
+			}()
+		}
+	}()
+	return ln.Addr().String()
+}
+
+func txtAnswer(q dnsmessage.Question, text string) *dnsmessage.Message {
+	return &dnsmessage.Message{Answers: []dnsmessage.Resource{{
+		Header: dnsmessage.ResourceHeader{Name: q.Name, Type: dnsmessage.TypeTXT, Class: dnsmessage.ClassINET, TTL: 60},
+		Body:   &dnsmessage.TXTResource{TXT: []string{text}},
+	}}}
+}
+
+// github.com and microsoft.com have more TXT data than fits in one UDP reply. Their TXT records
+// used to be missing from the result.
+func TestLongDNSAnswerIsFetchedOverTCP(t *testing.T) {
+	addr := dnsStub(t, func(tcp bool, q dnsmessage.Question) *dnsmessage.Message {
+		if q.Type != dnsmessage.TypeTXT {
+			return &dnsmessage.Message{}
+		}
+		if !tcp {
+			return &dnsmessage.Message{Header: dnsmessage.Header{Truncated: true}}
+		}
+		return txtAnswer(q, "over tcp")
+	})
+	rep, err := lookupDNSWireWithClient("example.com", "stub", "", addr, nil)
+	if err != nil || len(rep.Records) != 1 || rep.Records[0].Value != "over tcp" || len(rep.Unanswered) != 0 {
+		t.Fatalf("got %+v, %v", rep, err)
+	}
+}
+
+func TestLostDNSPacketIsSentAgain(t *testing.T) {
+	var asked atomic.Int32
+	addr := dnsStub(t, func(_ bool, q dnsmessage.Question) *dnsmessage.Message {
+		if q.Type != dnsmessage.TypeTXT {
+			return &dnsmessage.Message{}
+		}
+		if asked.Add(1) == 1 {
+			return nil
+		}
+		return txtAnswer(q, "second try")
+	})
+	rep, err := lookupDNSWireWithClient("example.com", "stub", "", addr, nil)
+	if err != nil || len(rep.Records) != 1 || rep.Records[0].Value != "second try" {
+		t.Fatalf("got %+v, %v", rep, err)
+	}
+}
+
+// "Does not exist", "the server failed" and "has no records" are three different results.
+func TestDNSFailuresAreNotReportedAsEmpty(t *testing.T) {
+	with := func(code func(dnsmessage.Type) dnsmessage.RCode) (DNSReport, error) {
+		addr := dnsStub(t, func(_ bool, q dnsmessage.Question) *dnsmessage.Message {
+			return &dnsmessage.Message{Header: dnsmessage.Header{RCode: code(q.Type)}}
+		})
+		return lookupDNSWireWithClient("example.com", "stub", "", addr, nil)
+	}
+	all := func(c dnsmessage.RCode) func(dnsmessage.Type) dnsmessage.RCode {
+		return func(dnsmessage.Type) dnsmessage.RCode { return c }
+	}
+
+	if rep, err := with(all(dnsmessage.RCodeNameError)); err != nil || !rep.NotFound {
+		t.Errorf("missing name: got %+v, %v", rep, err)
+	}
+	if _, err := with(all(dnsmessage.RCodeServerFailure)); !errors.Is(err, errDNSServerFailure) {
+		t.Errorf("server failure: got %v", err)
+	}
+	if rep, err := with(all(dnsmessage.RCodeSuccess)); err != nil || rep.NotFound || len(rep.Unanswered) != 0 {
+		t.Errorf("no records: got %+v, %v", rep, err)
+	}
+	rep, err := with(func(q dnsmessage.Type) dnsmessage.RCode {
+		if q == typeCAA || q == dnsmessage.TypeMX {
+			return dnsmessage.RCodeServerFailure
+		}
+		return dnsmessage.RCodeSuccess
+	})
+	if err != nil || strings.Join(rep.Unanswered, " ") != "MX CAA" {
+		t.Errorf("partial failure: got %+v, %v", rep, err)
+	}
+}
+
+func TestCleanHostAndASCIIName(t *testing.T) {
+	for raw, want := range map[string]string{
+		" https://example.com:8443/a?b ": "example.com",
+		"example.com?x=1":                "example.com",
+		"[2001:db8::1]":                  "2001:db8::1",
+		"[2001:db8::1]:443":              "2001:db8::1",
+		"2001:db8::1":                    "2001:db8::1",
+	} {
+		if got, _ := cleanHost(raw); got != want {
+			t.Errorf("cleanHost(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"münchen.de":         "xn--mnchen-3ya.de",
+		"مثال.السعودية":      "xn--mgbh0fb.xn--mgberp4a5d4ar",
+		"_dmarc.example.com": "_dmarc.example.com",
+	} {
+		if got := asciiName(name); got != want {
+			t.Errorf("asciiName(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -316,8 +317,18 @@ func TestClassifyPortDialError(t *testing.T) {
 	if got := classifyPortDialError(os.ErrDeadlineExceeded); got != "filtered" {
 		t.Errorf("expected ErrDeadlineExceeded to classify as filtered, got %q", got)
 	}
-	if got := classifyPortDialError(errors.New("connection refused")); got != "closed" {
+	refused := &net.OpError{Op: "dial", Err: os.NewSyscallError("connectex", syscall.Errno(10061))}
+	if got := classifyPortDialError(refused); got != "closed" {
 		t.Errorf("expected connection refused to classify as closed, got %q", got)
+	}
+	// No route and no network say nothing about the port.
+	noRoute := &net.OpError{Op: "dial", Err: os.NewSyscallError("connectex", syscall.Errno(10065))}
+	if got := classifyPortDialError(noRoute); got != "filtered" {
+		t.Errorf("expected no route to classify as filtered, got %q", got)
+	}
+	// Windows reports a refusal from another host after about two seconds.
+	if portTimeout < 2500*time.Millisecond {
+		t.Errorf("portTimeout %v is too short to see a refusal", portTimeout)
 	}
 }
 
@@ -557,5 +568,50 @@ func TestSingleUploadIsNotCappedByItsOwnBuffer(t *testing.T) {
 	}
 	if _, _, buf := computeUploadPlan(900, 200, "single"); buf > 2*1024*1024 {
 		t.Errorf("buffer %d is not bounded", buf)
+	}
+}
+
+// The interface accepts 256 ports, but the scan used to stop at 128 without saying so.
+func TestScanPortsCoversEveryAcceptedPort(t *testing.T) {
+	report, err := ScanPortsSpec("127.0.0.1", "20000-20255")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.TotalPorts != maxCustomPort {
+		t.Fatalf("scanned %d ports, want %d", report.TotalPorts, maxCustomPort)
+	}
+}
+
+// A router that limits its refusals made the same port closed in one run and filtered in the next.
+func TestSilentPortsAreAskedAgainWhenTheHostRefusesOthers(t *testing.T) {
+	ports := []int{1, 2, 3, 4, 5, 6, 7, 8}
+	scan := func(limit int32, quiet int) (map[int]string, int32) {
+		var calls atomic.Int32
+		states := map[int]string{}
+		for _, r := range probePorts(ports, func(port int) (string, float64) {
+			n := calls.Add(1)
+			if port == quiet || limit == 0 || (n <= int32(len(ports)) && n > limit) {
+				return "filtered", 0
+			}
+			return "closed", 0
+		}) {
+			states[r.Port] = r.State
+		}
+		return states, calls.Load()
+	}
+
+	states, _ := scan(3, 5)
+	for _, p := range ports {
+		want := "closed"
+		if p == 5 {
+			want = "filtered"
+		}
+		if states[p] != want {
+			t.Errorf("port %d is %q, want %q", p, states[p], want)
+		}
+	}
+	// A host that never refuses gives no reason to ask again.
+	if _, calls := scan(0, 0); calls != int32(len(ports)) {
+		t.Errorf("asked %d times, want %d", calls, len(ports))
 	}
 }

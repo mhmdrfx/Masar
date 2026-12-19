@@ -81,5 +81,35 @@ export function localizeErrorMessage(rawErr, lang) {
       : "Unable to download benchmark stream from CDN (blocked by proxy, captive portal, or firewall).";
   }
 
+  if (lower.includes("dns server could not resolve")) {
+    return isAr
+      ? "ردّ خادم DNS بأنه عجز عن حل النطاق. قد تكون خوادم النطاق متوقفة أو توقيع DNSSEC غير صالح."
+      : "The DNS server replied that it could not resolve this domain. Its name servers may be down, or its DNSSEC signature may be invalid.";
+  }
+  if (lower.includes("dns server did not answer")) {
+    return isAr
+      ? "لم يرد خادم DNS. جرّب خادمًا آخر أو تحقق من الاتصال."
+      : "The DNS server did not answer. Try another resolver or check your connection.";
+  }
+  if (lower.includes("port scan limit exceeded")) {
+    return isAr ? "الحد الأقصى 256 منفذًا في كل فحص." : "You can scan up to 256 ports at a time.";
+  }
+  if (lower.includes("invalid port") || lower.includes("no valid ports")) {
+    return isAr
+      ? "قائمة المنافذ غير صحيحة. اكتب أرقامًا من 1 إلى 65535، مثل \u206622,80,8000-8010\u2069."
+      : "The port list is not valid. Use numbers from 1 to 65535, such as 22,80,8000-8010.";
+  }
+  if (lower.includes("inspect tls") || lower.includes("tls handshake to")) {
+    if (lower.includes("refused")) {
+      return isAr ? "رفض المضيف الاتصال على هذا المنفذ." : "The host refused the connection on this port.";
+    }
+    if (lower.includes("timeout") || lower.includes("did not properly respond")) {
+      return isAr ? "لم يرد المضيف على هذا المنفذ." : "The host did not answer on this port.";
+    }
+    return isAr
+      ? "لا يقدّم هذا المنفذ شهادة TLS يمكن قراءتها."
+      : "This port does not offer a TLS certificate that can be read.";
+  }
+
   return msg;
 }
