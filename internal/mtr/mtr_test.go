@@ -598,3 +598,49 @@ func TestRoundMovesAwayFromAPeriodicGap(t *testing.T) {
 		t.Errorf("%d hops, want 10", n)
 	}
 }
+
+// The destination used to inherit the address, the times and the verdict of the router that was
+// at its new place.
+func TestShorterRouteDoesNotUseTheRoutersReplies(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	for i := 0; i < 30; i++ {
+		p.round(9)
+	}
+	s := p.round(7)
+	if d := s.Hops[len(s.Hops)-1]; len(s.Hops) != 7 || d.IP != "203.0.113.9" || len(d.AltIPs) != 0 || d.Sent != 1 || d.Received != 1 {
+		t.Errorf("%d hops, destination %+v", len(s.Hops), d)
+	}
+	if s.Health.Severity != "idle" {
+		t.Errorf("a verdict from one sample: %+v", s.Health)
+	}
+}
+
+// In TCP mode one router reply at the hop of the destination used to erase all its samples.
+func TestTCPDestinationKeepsItsSamples(t *testing.T) {
+	p := newPathSim(t, "203.0.113.9")
+	e := p.eng
+	e.hybridTCP = true
+	round := func(destAt int) []HopStat {
+		p.round(destAt)
+		ttl := e.pickHybridDestTTL()
+		e.hops[ttl].sent++
+		e.recordDirectDestSample(ttl, "203.0.113.9", 20)
+		return e.Snapshot().Hops
+	}
+	check := func(when string, hops []HopStat, wantHops, wantSamples int) {
+		t.Helper()
+		d := hops[len(hops)-1]
+		if len(hops) != wantHops || d.Hop != wantHops || d.IP != "203.0.113.9" || len(d.AltIPs) != 0 || d.Sent != wantSamples || d.Received != wantSamples {
+			t.Errorf("%s: %d hops, destination %+v; want hop %d with %d samples", when, len(hops), d, wantHops, wantSamples)
+		}
+	}
+	for i := 0; i < 30; i++ {
+		round(9)
+	}
+	check("one reply from another path", round(10), 9, 31)
+	check("back to normal", round(9), 9, 32)
+	round(10)
+	round(10)
+	check("a longer route", round(10), 10, 35)
+	check("a shorter route", round(8), 8, 36)
+}

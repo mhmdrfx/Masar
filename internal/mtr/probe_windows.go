@@ -227,6 +227,10 @@ func (e *Engine) sweepWindowsAndLoop(ctx context.Context, probeFn func(ttl int, 
 			}
 		case <-pollTimer.C:
 			e.reapTimeouts()
+			// After a pause, such as a sleeping computer, go on from now and skip the missed rounds.
+			if now := time.Now(); now.Sub(next) > PollInterval {
+				next = now
+			}
 			if !shifted && e.shiftRound() {
 				shifted = true
 				next = next.Add(RoundShift)

@@ -98,3 +98,29 @@ func TestUnreachableFromThisDeviceIsNotAHop(t *testing.T) {
 		t.Errorf("received=%d samples=%v, want one lost probe", h.received, h.samples)
 	}
 }
+
+// After a pause, such as a sleeping computer, every missed round used to be sent at once.
+func TestMissedRoundsAreNotSentAfterAPause(t *testing.T) {
+	eng, err := NewEngine("203.0.113.9", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng.maxDestTTL = 1
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	rounds := 0
+	var resumed time.Time
+	eng.sweepWindowsAndLoop(ctx, func(int, uint16, []byte) {
+		rounds++
+		switch {
+		case rounds == 2:
+			time.Sleep(3500 * time.Millisecond)
+			resumed = time.Now()
+		case rounds == 4:
+			if gap := time.Since(resumed); gap < PollInterval*9/10 {
+				t.Errorf("two rounds were sent within %v after the pause", gap)
+			}
+			cancel()
+		}
+	}, func() {})
+}

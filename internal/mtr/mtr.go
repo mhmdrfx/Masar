@@ -173,6 +173,9 @@ type Engine struct {
 	destMissRounds int
 	fartherRounds  int
 	rounds         int
+	// tcpPlaceProof is for TCP mode, where the place of the destination can be a guess (0). A ping
+	// reply from it proves the place, and router replies there use the proof up.
+	tcpPlaceProof int
 	// onLink is set when the target is in this device's own network, with no router in between.
 	onLink bool
 
@@ -459,12 +462,34 @@ func (e *Engine) noteDestReply(ttl int) {
 	}
 }
 
-// moveDestination sets the hop of the destination. Hops that are no longer on the path, and the
-// place where the destination was before, start again empty. The caller holds e.mu.
+// moveDestination sets the hop of the destination. Hops that are no longer on the path, the place
+// where the destination was before, and a new place with replies from a router start again empty.
+// In TCP mode the destination keeps its samples, which do not depend on its place.
+// The caller holds e.mu.
 func (e *Engine) moveDestination(ttl int) {
 	e.destMissRounds, e.fartherRounds = 0, 0
 	if ttl == e.destTTL && ttl == e.maxDestTTL {
 		return
+	}
+	if ttl != e.destTTL {
+		dest := e.hops[e.destTTL] // nil when it was not known yet
+		for ip := range e.hops[ttl].ipCounts {
+			if ip != e.destIP.String() {
+				e.resetHop(ttl)
+				break
+			}
+		}
+		if e.hybridTCP && dest != nil {
+			// Pings on their way to the old place are not part of the TCP count.
+			for seq, p := range e.inFlight {
+				if p.ttl == e.destTTL {
+					e.dropProbe(seq)
+				}
+			}
+			e.resetHop(ttl)
+			dest.hop = ttl
+			e.hops[ttl] = dest
+		}
 	}
 	for n, h := range e.hops {
 		if n > ttl || (n < ttl && h.reachedDest) {
@@ -755,6 +780,14 @@ func (h *hopInternal) addSample(v float64) {
 }
 
 func (e *Engine) applyHopSample(h *hopInternal, ttl int, peerIP string, rttMs float64, isDest bool) {
+	if isDest || peerIP == e.destIP.String() {
+		e.noteDestReply(ttl)
+		if fresh := e.hops[ttl]; fresh != h {
+			h = fresh
+			h.sent++
+		}
+		h.reachedDest = true
+	}
 	if peerIP != "" {
 		if h.ipCounts == nil {
 			h.ipCounts = make(map[string]int, 2)
@@ -793,11 +826,6 @@ func (e *Engine) applyHopSample(h *hopInternal, ttl int, peerIP string, rttMs fl
 		h.history = h.history[len(h.history)-MaxHistorySize:]
 	}
 	h.addSample(round1(rttMs))
-
-	if isDest || peerIP == e.destIP.String() {
-		h.reachedDest = true
-		e.noteDestReply(ttl)
-	}
 }
 
 func (e *Engine) recordReply(seq uint16, peerIP string, recvTime time.Time, isDest bool) bool {
@@ -821,13 +849,23 @@ func (e *Engine) recordReply(seq uint16, peerIP string, recvTime time.Time, isDe
 		}
 		h.reachedDest = true
 		e.noteDestReply(probe.ttl)
+		if probe.ttl == e.destTTL {
+			e.tcpPlaceProof = 2
+		}
 		e.mu.Unlock()
 		return false
 	}
 
-	// TCP cannot see its own hop, so its place was a guess. A router that answers there shows
-	// that the destination is one hop farther.
+	// TCP cannot see its own hop, so its place can be a guess. A router that answers there shows
+	// that the destination is one hop farther. If the place was proven, a stray reply that took
+	// another path is not enough.
 	if e.hybridTCP && probe.ttl == e.destTTL && probe.ttl < MaxHops {
+		if e.tcpPlaceProof > 0 {
+			e.tcpPlaceProof--
+			h.sent--
+			e.mu.Unlock()
+			return false
+		}
 		dest := h
 		dest.hop++
 		dest.sent--
