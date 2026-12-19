@@ -1,3 +1,4 @@
+import { localizeErrorMessage } from "../lib/localize.js";
 import React, { useEffect } from "react";
 import {
   checkForUpdates,
@@ -36,7 +37,7 @@ function Progress({ t, progress }) {
 }
 
 /** Card in the corner: a new version, its download, or a failed installation. */
-export function UpdateCard({ t }) {
+export function UpdateCard({ t, lang }) {
   const u = useUpdates();
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export function UpdateCard({ t }) {
       </p>
       {failed ? (
         <p className="wrap">
-          <bdi>{u.error}</bdi>
+          <bdi>{localizeErrorMessage(u.error, lang)}</bdi>
         </p>
       ) : null}
       {u.status === "available" && notes ? (
@@ -131,7 +132,7 @@ export function UpdateSettings({ t, lang }) {
             <span className="with-shape">
               <StatusShape level={BAD} />
               <span className="wrap">
-                {u.failed === "install" ? t.updateFailed : t.updateCheckFailed} <bdi className="mute">{u.error}</bdi>
+                {u.failed === "install" ? t.updateFailed : t.updateCheckFailed} <bdi className="mute">{localizeErrorMessage(u.error, lang)}</bdi>
               </span>
             </span>
           ) : null}

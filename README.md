@@ -95,7 +95,7 @@ Whether you are troubleshooting ISP routing bottlenecks, isolating real packet l
 
 1. Download [**`Masar-Setup.exe`**](https://github.com/mhmdrfx/masar/releases/latest) from the [GitHub Releases](https://github.com/mhmdrfx/masar/releases/latest) page.
 2. Run **`Masar-Setup.exe`** and follow the setup wizard (configures Desktop & Start Menu shortcuts, `AppUserModelID`, and checks Microsoft Edge WebView2 runtime).
-3. Launch **Masar** from your Desktop or Start Menu (`Run as Administrator` is supported for raw ICMP socket access).
+3. Launch **Masar** from your Desktop or Start Menu (it runs without administrator rights; only the UDP trace may need `Run as administrator`).
 
 ### Windows Package Manager (`winget`)
 
@@ -259,7 +259,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details
 ### الطريقة الأولى: المثبت الرسمي (موصى بها)
 1. قم بتحميل المثبت الرسمي [**<bdi>Masar-Setup.exe</bdi>**](https://github.com/mhmdrfx/masar/releases/latest) من صفحة [الإصدارات](https://github.com/mhmdrfx/masar/releases/latest).
 2. شغّل ملف **<bdi>Masar-Setup.exe</bdi>** واتبع خطوات معالج التثبيت؛ حيث يقوم بإنشاء اختصارات سطح المكتب وقائمة ابدأ وتسجيل هوية التطبيق في شريط المهام والتحقق من وجود بيئة <bdi>WebView2</bdi>.
-3. افتح برنامج **مسار** مباشرة وابدأ الفحص فوراً (يدعم التشغيل كمسؤول لقراءة حزم <bdi>ICMP</bdi> المباشرة).
+3. افتح برنامج **مسار** مباشرة وابدأ الفحص فوراً (يعمل دون صلاحية المسؤول، وقد يحتاجها فحص المسار عبر <bdi>UDP</bdi> فقط).
 
 ### الطريقة الثانية: عبر مدير حزم ويندوز (<bdi>winget</bdi>)
 يمكنك تثبيت البرنامج أو تحديثه إلى آخر إصدار بأمر واحد من نافذة الأوامر أو <bdi>PowerShell</bdi>:

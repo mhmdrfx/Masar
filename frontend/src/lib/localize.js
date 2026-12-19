@@ -35,24 +35,30 @@ export function localizeErrorMessage(rawErr, lang) {
       ? "العنوان المدخل من نوع IPv6 — يتطلب محرك مسار عنوان IPv4 أو نطاقاً يدعم IPv4."
       : "The entered address is IPv6 — Masar requires an IPv4 address or dual-stack hostname.";
   }
+  if (lower.includes("failed to write report")) {
+    return isAr
+      ? "تعذّر حفظ ملف التقرير في المجلد المحدد — يرجى التحقق من صلاحيات الكتابة."
+      : "Could not save the report file to the selected location — please check folder write permissions.";
+  }
+  if (lower.includes("cancelled at the windows permission prompt")) {
+    return isAr
+      ? "لم يُثبَّت التحديث لأن طلب الصلاحية من ويندوز رُفض. أعد المحاولة واختر «نعم»."
+      : "The update was not installed because the Windows permission request was declined. Try again and choose Yes.";
+  }
   if (
     lower.includes("elevated privileges") ||
+    lower.includes("administrator privileges") ||
     lower.includes("access is denied") ||
     lower.includes("permission denied")
   ) {
     return isAr
-      ? "يتطلب الفحص المباشر لحزم الشبكة تشغيل برنامج مسار بصلاحية المسؤول (التشغيل كمسؤول) في نظام ويندوز."
-      : "Raw ICMPv4 socket access requires Administrator privileges on Windows. Please right-click Masar and choose 'Run as administrator'.";
+      ? "يحتاج هذا الفحص إلى صلاحية المسؤول. استخدم ICMP أو TCP، أو أغلق مسار ثم انقر عليه بالزر الأيمن واختر «تشغيل كمسؤول»."
+      : "This trace needs administrator rights. Use ICMP or TCP, or close Masar, right-click it and choose 'Run as administrator'.";
   }
   if (lower.includes("no trace telemetry available")) {
     return isAr
       ? "لا توجد بيانات فحص مسار حالياً — اضغط على «ابدأ الفحص» أولاً لاستخراج القراءات."
       : "No trace telemetry is available yet — click 'Start trace' first to collect path metrics.";
-  }
-  if (lower.includes("failed to write report")) {
-    return isAr
-      ? "تعذّر حفظ ملف التقرير في المجلد المحدد — يرجى التحقق من صلاحيات الكتابة."
-      : "Could not save the report file to the selected location — please check folder write permissions.";
   }
   if (lower.includes("limiting requests")) {
     return isAr

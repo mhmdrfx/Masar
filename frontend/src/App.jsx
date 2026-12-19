@@ -112,7 +112,7 @@ export default function App() {
         />
       ) : null}
 
-      <UpdateCard t={t} />
+      <UpdateCard t={t} lang={lang} />
       <ZoomHint zoom={settings.zoom} pulse={settings.zoomPulse} />
       <Splash sound={settings.sound} />
     </div>
