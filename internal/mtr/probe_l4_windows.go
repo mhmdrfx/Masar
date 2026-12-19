@@ -5,7 +5,6 @@ package mtr
 import (
 	"errors"
 	"net"
-	"runtime"
 	"syscall"
 
 	"golang.org/x/sys/windows"
@@ -48,7 +47,6 @@ func isAddrInUse(err error) bool {
 }
 
 func platformBindIP(isIPv6 bool) net.IP {
-	_ = runtime.GOOS
 	if isIPv6 {
 		return net.IPv6zero
 	}

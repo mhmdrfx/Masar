@@ -26,8 +26,8 @@ func setWindowsAppUserModelID() {
 	}
 }
 
-// buildCalmStartupChimeWAV synthesizes a soft, velvety ambient chime (44.1kHz 16-bit stereo PCM WAV)
-// using a warm two-pulse Rhodes/Marimba interval (F4 -> C5, 329.63Hz / 392.00Hz / 523.25Hz) with gentle low-register warmth.
+// buildCalmStartupChimeWAV makes the optional startup sound (44.1 kHz, 16-bit stereo WAV):
+// C4 with G4, then E4 with B4.
 func buildCalmStartupChimeWAV() []byte {
 	const sampleRate = 44100
 	const durationSec = 1.45
@@ -59,7 +59,6 @@ func buildCalmStartupChimeWAV() []byte {
 		sub   float64
 	}
 
-	// Soft, warm two-step ambient marimba/electric-piano interval (C4/G4 -> E4/B4)
 	// Low frequencies only (no piercing highs), smooth cosine attack, natural woody decay.
 	notes := []toneNote{
 		{freq: 261.63, start: 0.00, decay: 3.4, ampL: 0.36, ampR: 0.32, sub: 0.18}, // C4 warm root

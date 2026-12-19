@@ -216,3 +216,49 @@ func TestBuildTLSCertReportInMemoryPipe(t *testing.T) {
 		t.Fatalf("unexpected TLS report: %+v", rep)
 	}
 }
+
+// A record that cannot be read must be skipped, not read again and again.
+func TestParseDNSWireResponseMalformedRecord(t *testing.T) {
+	name := dnsmessage.MustNewName("example.com.")
+	hdr := dnsmessage.ResourceHeader{Name: name, Type: dnsmessage.TypeMX, Class: dnsmessage.ClassINET, TTL: 300}
+	msg := dnsmessage.Message{
+		Header:    dnsmessage.Header{Response: true},
+		Questions: []dnsmessage.Question{{Name: name, Type: dnsmessage.TypeMX, Class: dnsmessage.ClassINET}},
+		Answers: []dnsmessage.Resource{
+			// 0x40 is not a valid start for a name.
+			{Header: hdr, Body: &dnsmessage.UnknownResource{Type: dnsmessage.TypeMX, Data: []byte{0, 10, 0x40}}},
+			{Header: hdr, Body: &dnsmessage.MXResource{Pref: 10, MX: dnsmessage.MustNewName("mail.example.com.")}},
+		},
+	}
+	wire, err := msg.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type result struct {
+		items []DNSRecordItem
+		err   error
+	}
+	parse := func(wire []byte) result {
+		t.Helper()
+		done := make(chan result, 1)
+		go func() {
+			items, _, err := parseDNSWireResponse(wire, dnsmessage.TypeMX, 1)
+			done <- result{items, err}
+		}()
+		select {
+		case r := <-done:
+			return r
+		case <-time.After(2 * time.Second):
+			t.Fatal("the parser did not finish")
+			return result{}
+		}
+	}
+
+	if r := parse(wire); r.err != nil || len(r.items) != 1 || r.items[0].Value != "mail.example.com (Pref 10)" {
+		t.Fatalf("got %+v, want only the valid record", r)
+	}
+	if r := parse(wire[:len(wire)-4]); r.err == nil || len(r.items) != 0 {
+		t.Fatalf("got %+v for a reply that was cut short, want an error", r)
+	}
+}
