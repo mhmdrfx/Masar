@@ -176,13 +176,18 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 Every official release binary (`Masar-Setup.exe`) is built exclusively from this public repository by the automated GitHub Actions workflow [`release.yml`](.github/workflows/release.yml).
 
 ### Privacy Policy
-Masar will **not** transfer any information to networked systems unless explicitly initiated by the user:
-- **Route Tracing (MTR):** Sends ICMP probes solely to the user-entered host and resolves public hop Geo-IP/ASN metadata via `ipwho.is` and Team Cymru DNS.
-- **Speed Benchmark:** Measures throughput against `speed.cloudflare.com` and latency against public DNS edges (Cloudflare, Google, Quad9, OpenDNS).
-- **DNS Inspector & Port Scanner:** Queries only the selected resolvers and user-specified targets.
-- **Updates:** Verifies official GitHub releases using SHA-256 checksums with full user control.
+Masar has no servers of its own and collects no data about you. It connects to the internet only for the purposes below. As with any connection, the services it reaches can see your IP address.
 
-Masar contains **zero** third-party telemetry, tracking, analytics, or advertising. Diagnostic reports are saved locally only.
+**Automatic connections**
+- **Update check:** Shortly after each start, Masar asks GitHub (`api.github.com`) for the latest release. To stop this, turn off "Check automatically at startup" in Settings. An update is downloaded only when you choose to install it, and its SHA-256 checksum is verified first.
+- **Speed screen:** When you open this screen, Masar contacts `speed.cloudflare.com` to find the test server and show your provider and public IP address. The speed test itself starts only when you run it.
+
+**Connections you start**
+- **Route Tracing (MTR):** Sends probes (ICMP, TCP or UDP) to the host you enter. To name the routers along the way, it looks up their names through your DNS server, and their network and location by sending their public IP addresses to `ipwho.is` and Team Cymru (over DNS). Private addresses are never sent to these two services.
+- **Speed Benchmark:** Measures speed against `speed.cloudflare.com`, and response time against the public DNS services of Cloudflare, Google, Quad9 and OpenDNS.
+- **DNS, Port and TLS Tools:** Contact only the DNS server you select and the targets you enter.
+
+Masar contains **no** telemetry, tracking, analytics or advertising. Reports, settings and speed test history stay on your device.
 
 ---
 
@@ -331,13 +336,18 @@ masar/
 * تُبنى جميع ملفات الإصدار الرسمية (<bdi>Masar-Setup.exe</bdi>) حصرياً عبر مسار النشر المؤتمت على GitHub Actions ([`<bdi>release.yml</bdi>`](.github/workflows/release.yml)) من هذا المستودع العام.
 
 ### سياسة الخصوصية (<bdi>Privacy Policy</bdi>)
-برنامج **مسار** لا يرسل أو ينقل أي بيانات من جهازك إلى أي خادم خارجي إلا عند طلبك المباشر لبدء الفحص:
-* **تتبع المسار (<bdi>Visual MTR</bdi>):** يرسل حزم <bdi>ICMP</bdi> للوجهة التي تحددها فقط، ويستعلم عن الموقع الجغرافي لعناوين الشبكة العامة عبر `<bdi>ipwho.is</bdi>` و<bdi>Team Cymru DNS</bdi>.
-* **فحص السرعة (<bdi>Speed Benchmark</bdi>):** يقيس سرعة التحميل والرفع عبر `<bdi>speed.cloudflare.com</bdi>` وزمن الاستجابة لخوادم <bdi>DNS</bdi> العامة المذكورة.
-* **فاحص المنافذ و <bdi>DNS</bdi>:** يتصل فقط بالخوادم والأهداف التي تُدخلها يدوياً.
-* **التحديثات:** تتحقق من وجود إصدارات جديدة عبر GitHub بموافقتك الكاملة ومع التحقق من بصمة الملف (`SHA-256`).
+ليس لبرنامج **مسار** خوادم خاصة به، ولا يجمع أي بيانات عنك. ولا يتصل بالإنترنت إلا للأغراض التالية. وكما في أي اتصال، ترى الخدمات التي يتصل بها عنوان <bdi>IP</bdi> الخاص بك.
 
-لا يحتوي التطبيق على أي أكواد تتبع، أو إعلانات، أو جمع بيانات مخفي؛ وتُحفظ كافة التقارير محلياً على جهازك فقط.
+**اتصالات تلقائية**
+* **فحص التحديثات:** بعد كل تشغيل بقليل، يسأل مسار <bdi>GitHub</bdi> (`<bdi>api.github.com</bdi>`) عن أحدث إصدار. لإيقاف ذلك، ألغِ خيار «تحقق تلقائيًا عند التشغيل» من الإعدادات. لا يُنزَّل التحديث إلا إذا اخترت تثبيته، وتُفحص بصمته (<bdi>SHA-256</bdi>) قبل التثبيت.
+* **شاشة السرعة:** عند فتحها يتصل مسار بـ `<bdi>speed.cloudflare.com</bdi>` ليحدد خادم القياس ويعرض مزودك وعنوانك العام. أما قياس السرعة نفسه فلا يبدأ إلا عندما تشغّله.
+
+**اتصالات تبدأها أنت**
+* **تتبع المسار (<bdi>MTR</bdi>):** يرسل حزم فحص (<bdi>ICMP</bdi> أو <bdi>TCP</bdi> أو <bdi>UDP</bdi>) إلى الوجهة التي تُدخلها. وليعرّف أجهزة التوجيه في الطريق، يستعلم عن أسمائها عبر خادم <bdi>DNS</bdi> لديك، وعن شبكاتها ومواقعها بإرسال عناوينها العامة إلى `<bdi>ipwho.is</bdi>` و<bdi>Team Cymru</bdi> (عبر <bdi>DNS</bdi>). ولا تُرسل العناوين الداخلية إلى هاتين الخدمتين أبدًا.
+* **قياس السرعة:** يقيس السرعة عبر `<bdi>speed.cloudflare.com</bdi>`، وزمن الاستجابة مع خدمات <bdi>DNS</bdi> العامة من <bdi>Cloudflare</bdi> و<bdi>Google</bdi> و<bdi>Quad9</bdi> و<bdi>OpenDNS</bdi>.
+* **أدوات <bdi>DNS</bdi> والمنافذ وشهادة <bdi>TLS</bdi>:** تتصل فقط بخادم <bdi>DNS</bdi> الذي تختاره والأهداف التي تُدخلها.
+
+لا يحتوي مسار على أي تتبع أو تحليلات أو إعلانات. وتبقى التقارير والإعدادات وسجل قياسات السرعة على جهازك.
 
 ---
 
