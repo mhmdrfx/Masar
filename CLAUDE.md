@@ -25,6 +25,8 @@ wails build                       # build/bin/masar.exe
 
 Run `npm --prefix frontend run dev` to see the interface in a browser with sample data. For the real engine, run `wails dev` and open http://localhost:34115.
 
+To publish or roll back a version, follow `docs/RELEASING.md`.
+
 ## Layout
 
 - `app.go`: methods the interface can call. `updater.go`: in-app updates, verified by SHA-256.

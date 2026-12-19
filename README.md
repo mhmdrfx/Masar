@@ -99,7 +99,7 @@ Whether you are troubleshooting ISP routing bottlenecks, isolating real packet l
 
 ### Windows Package Manager (`winget`)
 
-Install or upgrade Masar directly from PowerShell or Windows Terminal:
+The package is waiting for Microsoft's approval, so these commands do not work yet. Until then, use the installer above.
 
 ```powershell
 # Install Masar
@@ -266,7 +266,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details
 3. افتح برنامج **مسار** مباشرة وابدأ الفحص فوراً (يعمل دون صلاحية المسؤول، وقد يحتاجها فحص المسار عبر <bdi>UDP</bdi> فقط).
 
 ### الطريقة الثانية: عبر مدير حزم ويندوز (<bdi>winget</bdi>)
-يمكنك تثبيت البرنامج أو تحديثه إلى آخر إصدار بأمر واحد من نافذة الأوامر أو <bdi>PowerShell</bdi>:
+الحزمة بانتظار موافقة مايكروسوفت، لذلك لا تعمل هذه الأوامر حتى الآن. استخدم المثبّت أعلاه إلى ذلك الحين.
 
 ```powershell
 # لتثبيت مسار
