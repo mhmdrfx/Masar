@@ -8,7 +8,7 @@ Arabic (default, right to left) and English.
 - Go 1.26, Wails **v2.17.1**, React **18**, Vite **5**, Node 22 or later. `go.mod` and `frontend/package.json` are the source of truth.
 - Wails v3 and React 19 have different APIs. Do not use their documentation or examples.
 - When you need library documentation, use Context7 if it is available and name the version (for example "Wails v2").
-- The app version is `productVersion` in `wails.json`. Also update `frontend/package.json` and its lock file, the fallback in `App.jsx`, `build/windows/wails.exe.manifest`, the README badge, `SECURITY.md` (also the supported versions) and the bug report form. `version_test.go` checks that they agree.
+- The app version is `productVersion` in `wails.json`. Also update `frontend/package.json` and its lock file, the fallback in `App.jsx` and `build/windows/wails.exe.manifest`. `version_test.go` checks that they agree.
 
 ## Commands
 
@@ -36,7 +36,7 @@ To publish or roll back a version, follow `docs/RELEASING.md`.
 
 ## Rules
 
-- **Privacy:** no tracking, analytics or crash reporting. A new network destination, or sending data to a new service, needs the owner's approval first and an update to the privacy policy in `README.md`, in both languages. Never put API keys in the app.
+- **Privacy:** no tracking, analytics or crash reporting. A new network destination, or sending data to a new service, needs the owner's approval first and an update to the privacy section in `README.md` and `README.ar.md`. Never put API keys in the app.
 - **Honest results:** no verdict without enough samples. Blame a hop only for loss or delay that reaches the destination. Say when something could not be measured.
 - `verdict.js` recognises a path verdict by words in the `Status` text from `EvaluateHealth`. Change both together.
 - Constants marked "same as" in `frontend/src/lib/constants.js` must match the Go code.
