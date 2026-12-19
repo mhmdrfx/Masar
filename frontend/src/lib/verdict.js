@@ -92,15 +92,6 @@ export function pathVerdict({ snapshot, running, lang }) {
     : "";
   const level = health.severity === "critical" ? BAD : health.severity === "warning" ? WARN : GOOD;
 
-  if (st.includes("Local Device")) {
-    return {
-      level: BAD,
-      title: ar ? "الجهاز لا يرد" : "The device does not reply",
-      detail: ar
-        ? "الجهاز ضمن شبكتك المحلية. قد يكون مطفأً، أو عنوانه مختلف، أو يحجب هذا الفحص."
-        : "It is in your local network. It may be off, have another address, or block this check.",
-    };
-  }
   // Many networks never answer UDP probes, so their silence does not prove a fault.
   if (hops.every(isSilent) && snapshot.protocol?.startsWith("UDP")) {
     return {
@@ -109,6 +100,27 @@ export function pathVerdict({ snapshot, running, lang }) {
       detail: ar
         ? "كثير من الشبكات تحجب هذا النوع من الفحص، فلا يدل ذلك على عطل. جرّب ICMP."
         : "Many networks block this kind of check, so this does not mean there is a fault. Try ICMP.",
+    };
+  }
+  // A port that refuses late looks the same as one that never answers, and a ping can still work.
+  const tcpPort = snapshot.protocol?.match(/^TCP\D*(\d+)/)?.[1];
+  const pastRouter = hops.some((h) => h.hop > 1 && !isSilent(h));
+  if (tcpPort && isSilent(dest) && (pastRouter || st.includes("Local Device"))) {
+    return {
+      level: WARN,
+      title: ar ? `لا رد من المنفذ \u2066${tcpPort}\u2069` : `No reply from port ${tcpPort}`,
+      detail: ar
+        ? "قد يكون المنفذ مغلقًا أو محجوبًا، أو الجهاز متوقفًا. جرّب منفذًا آخر أو ICMP."
+        : "The port may be closed or blocked, or the device may be down. Try another port or ICMP.",
+    };
+  }
+  if (st.includes("Local Device")) {
+    return {
+      level: BAD,
+      title: ar ? "الجهاز لا يرد" : "The device does not reply",
+      detail: ar
+        ? "الجهاز ضمن شبكتك المحلية. قد يكون مطفأً، أو عنوانه مختلف، أو يحجب هذا الفحص."
+        : "It is in your local network. It may be off, have another address, or block this check.",
     };
   }
   if (hops.every(isSilent)) {
@@ -121,7 +133,7 @@ export function pathVerdict({ snapshot, running, lang }) {
     };
   }
   if (isSilent(dest) && !st.includes("Local Network")) {
-    const pastRouter = hops.some((h) => h.hop > 1 && !isSilent(h));
+    const other = tcpPort ? "ICMP" : "TCP";
     return {
       level: BAD,
       title: ar ? "الوجهة لا ترد" : "The destination does not reply",
@@ -130,8 +142,8 @@ export function pathVerdict({ snapshot, running, lang }) {
           ? "قد يكون الخادم متوقفًا أو يحجب هذا البروتوكول. جرّب TCP."
           : "The server may be down or may block this protocol. Try TCP."
         : ar
-        ? "توقفت الردود بعد الراوتر. إن كان الإنترنت مقطوعًا فالخلل في الخط أو عند المزود، وإلا فجرّب TCP."
-        : "Replies stop after your router. If the internet is down, the fault is in the line or at your provider; if not, try TCP.",
+        ? `توقفت الردود بعد الراوتر. إن كان الإنترنت مقطوعًا فالخلل في الخط أو عند المزود، وإلا فجرّب ${other}.`
+        : `Replies stop after your router. If the internet is down, the fault is in the line or at your provider; if not, try ${other}.`,
     };
   }
   if (st.includes("Local Network")) {
