@@ -970,17 +970,14 @@ func computeUploadPlan(recentMbps, rttMs float64, mode string) (targetStreams in
 	if mode == "single" {
 		targetStreams = 1
 		switch {
-		case recentMbps >= 200:
-			return 1, 20 * 1024 * 1024, 384 * 1024
-		case recentMbps >= 80:
-			return 1, 12 * 1024 * 1024, 192 * 1024
 		case recentMbps >= 25:
-			return 1, 6 * 1024 * 1024, 96 * 1024
+			chunkBytes = 24 * 1024 * 1024
 		case recentMbps >= 8:
-			return 1, 2 * 1024 * 1024, 64 * 1024
+			chunkBytes = 6 * 1024 * 1024
 		default:
-			return 1, 1 * 1024 * 1024, 64 * 1024
+			chunkBytes = 1 * 1024 * 1024
 		}
+		return targetStreams, chunkBytes, uploadSendBuffer(recentMbps, rttMs, 1)
 	}
 
 	switch {
@@ -1022,6 +1019,19 @@ func computeUploadPlan(recentMbps, rttMs float64, mode string) (targetStreams in
 		}
 	}
 	return targetStreams, chunkBytes, sockWriteBuf
+}
+
+// singleUploadStartMbps is the speed one upload connection may reach before the first calibration.
+const singleUploadStartMbps = 12.5
+
+// uploadSendBuffer sizes the send buffer of each upload connection. A connection sends at most
+// one buffer per round trip, so a fixed small buffer would cap the result on a distant server.
+// The buffer holds four times what the current speed needs, which leaves room to grow, and stays
+// bounded because a huge one makes the readings come in bursts.
+func uploadSendBuffer(mbps, rttMs float64, streams int) int {
+	const smallest, largest = 64 * 1024, 2 * 1024 * 1024
+	need := 4 * (mbps * 1_000_000 / 8) * (rttMs / 1000) / float64(streams)
+	return int(math.Min(largest, math.Max(smallest, need)))
 }
 
 type rollingDeltaSample struct {
@@ -1853,6 +1863,9 @@ downLoop:
 	upChunkSize.Store(1 * 1024 * 1024) // Start at 1 MB so slow and fast links alike complete warm chunks cleanly
 	var upSockWriteBuf atomic.Int32
 	upSockWriteBuf.Store(64 * 1024) // Bounded SO_SNDBUF suppresses multi-megabyte OS buffer spikes
+	if mode == "single" {
+		upSockWriteBuf.Store(int32(uploadSendBuffer(singleUploadStartMbps, chosen.rttMs, 1)))
+	}
 
 	var upWindowBytes atomic.Int64
 	var upWg sync.WaitGroup

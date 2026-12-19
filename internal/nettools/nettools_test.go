@@ -535,3 +535,27 @@ func TestPeakIsNeverBelowTheUsualRange(t *testing.T) {
 		t.Fatalf("peak %.1f is below the usual range, which reaches %.1f", wt.peakMbps, high)
 	}
 }
+
+// One upload connection used to keep a 64 KB buffer. On a server 66 ms away that caps it at
+// about 8 Mbps, so calibration saw a slow line and never raised the limit.
+func TestSingleUploadIsNotCappedByItsOwnBuffer(t *testing.T) {
+	const rttMs = 66.0
+	ceiling := func(buf int) float64 { return float64(buf) * 8 / (rttMs / 1000) / 1_000_000 }
+
+	if got := ceiling(uploadSendBuffer(singleUploadStartMbps, rttMs, 1)); got < 40 {
+		t.Fatalf("the first buffer caps the upload at %.0f Mbps", got)
+	}
+	for _, mbps := range []float64{15, 30, 60, 90} {
+		_, _, buf := computeUploadPlan(mbps, rttMs, "single")
+		if got := ceiling(buf); got < mbps*2 {
+			t.Errorf("at %.0f Mbps the buffer allows only %.0f Mbps", mbps, got)
+		}
+	}
+	// A slow line keeps a small buffer, or its readings would come in bursts.
+	if _, _, buf := computeUploadPlan(1, rttMs, "single"); buf != 64*1024 {
+		t.Errorf("slow line buffer = %d, want %d", buf, 64*1024)
+	}
+	if _, _, buf := computeUploadPlan(900, 200, "single"); buf > 2*1024*1024 {
+		t.Errorf("buffer %d is not bounded", buf)
+	}
+}
