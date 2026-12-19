@@ -8,8 +8,6 @@ import (
 	"net"
 	"strconv"
 	"strings"
-	"sync/atomic"
-	"syscall"
 	"time"
 
 	"golang.org/x/net/icmp"
@@ -145,11 +143,6 @@ func (e *Engine) setHybridTCP(label string) {
 	e.mu.Unlock()
 }
 
-func (e *Engine) nextEphemeralSrcPort() uint16 {
-	n := atomic.AddUint32(&e.l4PortCursor, 1)
-	return uint16(49200 + (n % 14000))
-}
-
 func (e *Engine) discardProbe(key uint16, ttl int) {
 	e.mu.Lock()
 	if _, exists := e.inFlight[key]; exists {
@@ -161,7 +154,8 @@ func (e *Engine) discardProbe(key uint16, ttl int) {
 	e.mu.Unlock()
 }
 
-func (e *Engine) receiveL4ICMP(ctx context.Context, conn *icmp.PacketConn, expectedProto byte, fixedSrcPort, fixedDstPort uint16) {
+// receiveUDPReplies matches each ICMP error to the UDP probe it quotes, by destination port.
+func (e *Engine) receiveUDPReplies(ctx context.Context, conn *icmp.PacketConn, localPort uint16) {
 	buf := make([]byte, 1500)
 	proto := ProtocolICMP
 	if e.isIPv6 {
@@ -227,127 +221,13 @@ func (e *Engine) receiveL4ICMP(ctx context.Context, conn *icmp.PacketConn, expec
 		}
 
 		innerProto, srcPort, dstPort, ok := extractQuotedL4Ports(e.isIPv6, quoted)
-		if !ok || innerProto != expectedProto {
+		if !ok || innerProto != 17 || srcPort != localPort {
 			continue
 		}
-		if fixedSrcPort != 0 && srcPort != fixedSrcPort {
-			continue
-		}
-		if fixedDstPort != 0 && dstPort != fixedDstPort {
-			continue
-		}
-
-		key := dstPort
-		if expectedProto == 6 {
-			key = srcPort
-		}
-		if e.recordReply(key, peerIP, recvTime, isDest) {
+		if e.recordReply(dstPort, peerIP, recvTime, isDest) {
 			e.emitSnapshot()
 		}
 	}
-}
-
-func (e *Engine) runTCPMTR(ctx context.Context) error {
-	if isWindowsHost {
-		// Windows Firewall hides the router replies from a raw socket, even for an administrator.
-		return e.runHybridTCP(ctx)
-	}
-	icmpNet := "ip4:icmp"
-	bindAddr := "0.0.0.0"
-	tcpNet := "tcp4"
-	if e.isIPv6 {
-		icmpNet = "ip6:ipv6-icmp"
-		bindAddr = "::"
-		tcpNet = "tcp6"
-	}
-
-	icmpConn, err := icmp.ListenPacket(icmpNet, bindAddr)
-	if err != nil {
-		if isPermissionError(err) {
-			return fmt.Errorf("TCP-MTR intermediate discovery requires elevated privileges (%s): %w", icmpNet, err)
-		}
-		return fmt.Errorf("failed to open %s socket for TCP-MTR: %w", icmpNet, err)
-	}
-	defer icmpConn.Close()
-
-	e.setProtocolLabel(fmt.Sprintf("TCP-MTR :%d", e.targetPort))
-
-	recvDone := make(chan struct{})
-	go func() {
-		defer close(recvDone)
-		e.receiveL4ICMP(ctx, icmpConn, 6, 0, uint16(e.targetPort))
-	}()
-
-	dstAddr := net.JoinHostPort(e.destIP.String(), strconv.Itoa(e.targetPort))
-
-	sendSweepTCP := func() {
-		limitTTL := e.beginSweepRound()
-		for ttl := 1; ttl <= limitTTL; ttl++ {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-			}
-
-			e.mu.Lock()
-			if ttl > e.maxDestTTL {
-				e.mu.Unlock()
-				break
-			}
-			srcPort := e.nextEphemeralSrcPort()
-			now := time.Now()
-			e.inFlight[srcPort] = probeRecord{ttl: ttl, sentAt: now}
-			if h, ok := e.hops[ttl]; ok {
-				h.sent++
-			}
-			e.mu.Unlock()
-
-			go func(probeTTL int, lPort uint16) {
-				probeCtx, cancel := context.WithTimeout(ctx, PacketTimeout)
-				defer cancel()
-
-				dialer := net.Dialer{
-					Timeout: PacketTimeout,
-					LocalAddr: &net.TCPAddr{
-						IP:   platformBindIP(e.isIPv6),
-						Port: int(lPort),
-					},
-					Control: func(network, address string, c syscall.RawConn) error {
-						return setSocketTTL(c, e.isIPv6, probeTTL)
-					},
-				}
-				conn, dialErr := dialer.DialContext(probeCtx, tcpNet, dstAddr)
-				if dialErr == nil {
-					_ = conn.Close()
-					if e.recordReply(lPort, e.destIP.String(), time.Now(), true) {
-						e.emitSnapshot()
-					}
-					return
-				}
-				if isConnRefused(dialErr) {
-					if e.recordReply(lPort, e.destIP.String(), time.Now(), true) {
-						e.emitSnapshot()
-					}
-					return
-				}
-				if isAddrInUse(dialErr) {
-					e.discardProbe(lPort, probeTTL)
-				}
-			}(ttl, srcPort)
-
-			if ttl < limitTTL {
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(ProbeSpacing):
-				}
-			}
-		}
-	}
-
-	sendSweepTCP()
-	e.emitSnapshotImmediate()
-	return e.runL4PollLoop(ctx, icmpConn, recvDone, sendSweepTCP)
 }
 
 func (e *Engine) runL4PollLoop(ctx context.Context, icmpConn *icmp.PacketConn, recvDone <-chan struct{}, sendSweep func()) error {
@@ -378,6 +258,8 @@ func (e *Engine) runL4PollLoop(ctx context.Context, icmpConn *icmp.PacketConn, r
 	}
 }
 
+// runHybridTCP times the destination over TCP and finds the routers with ICMP. Windows Firewall hides
+// the replies that a trace made only of TCP needs, even from an administrator.
 func (e *Engine) runHybridTCP(ctx context.Context) error {
 	e.setHybridTCP(fmt.Sprintf("TCP-MTR :%d (Hybrid)", e.targetPort))
 
@@ -405,7 +287,6 @@ func (e *Engine) runTCPDestLoop(ctx context.Context) {
 		tcpNet = "tcp6"
 	}
 	dstAddr := net.JoinHostPort(e.destIP.String(), strconv.Itoa(e.targetPort))
-	destIPStr := e.destIP.String()
 
 	probeOnce := func() {
 		probeCtx, cancel := context.WithTimeout(ctx, PacketTimeout)
@@ -426,16 +307,8 @@ func (e *Engine) runTCPDestLoop(ctx context.Context) {
 		}
 		// Count the probe only now: until it has an answer it would show as a lost packet.
 		replied := err == nil || isConnRefused(err)
-		targetTTL := e.pickHybridDestTTL()
-		e.mu.Lock()
-		h := e.hops[targetTTL]
-		h.sent++
-		if !replied {
-			h.addSample(LostSample)
-		}
-		e.mu.Unlock()
+		e.recordTCPSample(replied, rttMs)
 		if replied {
-			e.recordDirectDestSample(targetTTL, destIPStr, rttMs)
 			e.emitSnapshotImmediate()
 		}
 	}
@@ -455,10 +328,8 @@ func (e *Engine) runTCPDestLoop(ctx context.Context) {
 	}
 }
 
+// pickHybridDestTTL is the hop of the destination, or a guess. The caller holds e.mu.
 func (e *Engine) pickHybridDestTTL() int {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
 	if e.destTTL > 0 {
 		return e.destTTL
 	}
@@ -477,20 +348,24 @@ func (e *Engine) pickHybridDestTTL() int {
 	return targetTTL
 }
 
-func (e *Engine) recordDirectDestSample(ttl int, peerIP string, rttMs float64) {
+// recordTCPSample finds the hop and stores the sample under one lock, because a router reply in
+// between can move the destination.
+func (e *Engine) recordTCPSample(replied bool, rttMs float64) {
+	peerIP := e.destIP.String()
 	e.mu.Lock()
-	h, ok := e.hops[ttl]
-	if !ok {
+	ttl := e.pickHybridDestTTL()
+	h := e.hops[ttl]
+	h.sent++
+	if !replied {
+		h.addSample(LostSample)
 		e.mu.Unlock()
 		return
 	}
 	e.applyHopSample(h, ttl, peerIP, rttMs, true)
 	e.mu.Unlock()
 
-	if peerIP != "" {
-		e.triggerAsyncDNS(peerIP)
-		e.triggerAsyncGeo(peerIP)
-	}
+	e.triggerAsyncDNS(peerIP)
+	e.triggerAsyncGeo(peerIP)
 }
 
 func (e *Engine) runUDPMTR(ctx context.Context) error {
@@ -536,7 +411,7 @@ func (e *Engine) runUDPMTR(ctx context.Context) error {
 	recvDone := make(chan struct{})
 	go func() {
 		defer close(recvDone)
-		e.receiveL4ICMP(ctx, icmpConn, 17, localPort, 0)
+		e.receiveUDPReplies(ctx, icmpConn, localPort)
 	}()
 
 	payload := []byte("MASAR-UDP-MTR-DIAGNOSTIC-PROBE!!")

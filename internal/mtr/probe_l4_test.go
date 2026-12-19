@@ -131,10 +131,7 @@ func TestHybridTCPDestSamplingAndSnapshot(t *testing.T) {
 		}
 	}
 
-	eng.mu.Lock()
-	eng.hops[pickedTTL].sent = 1
-	eng.mu.Unlock()
-	eng.recordDirectDestSample(pickedTTL, "127.0.0.1", rttMs)
+	eng.recordTCPSample(true, rttMs)
 
 	snap := eng.Snapshot()
 	if snap.Protocol != "TCP-MTR :test (Hybrid)" {

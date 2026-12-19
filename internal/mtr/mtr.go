@@ -158,7 +158,6 @@ type Engine struct {
 	targetPort       int
 	protocolOverride string
 	hybridTCP        bool
-	l4PortCursor     uint32
 	icmpID           int
 	mu               sync.RWMutex
 	hops             map[int]*hopInternal
@@ -235,25 +234,20 @@ func newHop(ttl int) *hopInternal {
 }
 
 func isOwnAddress(ip string) bool {
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return false
-	}
-	for _, a := range addrs {
-		if n, ok := a.(*net.IPNet); ok && n.IP.String() == ip {
-			return true
-		}
-	}
-	return false
+	return anyOwnNetwork(func(n *net.IPNet) bool { return n.IP.String() == ip })
 }
 
 func isOnLink(ip net.IP) bool {
+	return anyOwnNetwork(func(n *net.IPNet) bool { return n.Contains(ip) })
+}
+
+func anyOwnNetwork(match func(*net.IPNet) bool) bool {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
 		return false
 	}
 	for _, a := range addrs {
-		if n, ok := a.(*net.IPNet); ok && n.Contains(ip) {
+		if n, ok := a.(*net.IPNet); ok && match(n) {
 			return true
 		}
 	}
@@ -325,7 +319,7 @@ func isPermissionError(err error) bool {
 func (e *Engine) Run(ctx context.Context) error {
 	switch e.probeMode {
 	case ProbeTCP:
-		return e.runTCPMTR(ctx)
+		return e.runHybridTCP(ctx)
 	case ProbeUDP:
 		return e.runUDPMTR(ctx)
 	default:

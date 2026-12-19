@@ -12,8 +12,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const isWindowsHost = true
-
 // listenRouterReplies opens a raw ICMP socket that also gets what Windows Firewall drops, which
 // includes the "time exceeded" replies a trace is made of. It sees only ICMP sent to this device.
 func listenRouterReplies(network, bindAddr string, dest net.IP) (*icmp.PacketConn, error) {
@@ -46,38 +44,11 @@ func listenRouterReplies(network, bindAddr string, dest net.IP) (*icmp.PacketCon
 	return conn, nil
 }
 
-func setSocketTTL(rawConn syscall.RawConn, isIPv6 bool, ttl int) error {
-	var sockErr error
-	err := rawConn.Control(func(fd uintptr) {
-		handle := windows.Handle(fd)
-		if isIPv6 {
-			const (
-				ipprotoIPv6     = 41
-				ipv6UnicastHops = 4
-			)
-			sockErr = windows.SetsockoptInt(handle, ipprotoIPv6, ipv6UnicastHops, ttl)
-			return
-		}
-		sockErr = windows.SetsockoptInt(handle, windows.IPPROTO_IP, windows.IP_TTL, ttl)
-	})
-	if err != nil {
-		return err
-	}
-	return sockErr
-}
-
 func isConnRefused(err error) bool {
 	if err == nil {
 		return false
 	}
 	return errors.Is(err, windows.WSAECONNREFUSED) || errors.Is(err, syscall.ECONNREFUSED)
-}
-
-func isAddrInUse(err error) bool {
-	if err == nil {
-		return false
-	}
-	return errors.Is(err, windows.WSAEADDRINUSE) || errors.Is(err, syscall.EADDRINUSE)
 }
 
 func platformBindIP(isIPv6 bool) net.IP {

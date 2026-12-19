@@ -407,8 +407,8 @@ func TestLostProbesAreMarkedOnce(t *testing.T) {
 
 	// TCP measures the destination, so an ICMP probe it ignores there is not a loss.
 	eng.hybridTCP = true
-	eng.hops[3].sent++
-	eng.recordDirectDestSample(3, "8.8.8.8", 20)
+	eng.noteDestReply(3)
+	eng.recordTCPSample(true, 20)
 	send(2, 3)
 	eng.recordLost(2)
 	send(3, 3)
@@ -560,9 +560,9 @@ func TestRouterReplyMovesTheGuessedTCPDestination(t *testing.T) {
 	e := p.eng
 	e.hybridTCP = true
 	e.beginSweepRound()
+	e.noteDestReply(4)
 	for i := 0; i < 3; i++ {
-		e.hops[4].sent++
-		e.recordDirectDestSample(4, "203.0.113.9", 20)
+		e.recordTCPSample(true, 20)
 	}
 	e.hops[4].sent++
 	e.inFlight[9] = probeRecord{ttl: 4, sentAt: time.Now()}
@@ -570,6 +570,13 @@ func TestRouterReplyMovesTheGuessedTCPDestination(t *testing.T) {
 	s := e.Snapshot()
 	if len(s.Hops) != 5 || s.Hops[3].IP != "198.51.100.4" || !s.Hops[4].ReachedDest || s.Hops[4].Received != 3 || s.Hops[4].LossPercent != 0 {
 		t.Errorf("got %+v", s.Hops)
+	}
+	// Samples after the move go to the new place.
+	e.recordTCPSample(true, 20)
+	e.recordTCPSample(false, 0)
+	s = e.Snapshot()
+	if len(s.Hops) != 5 || s.Hops[3].Received != 1 || s.Hops[4].Sent != 5 || s.Hops[4].Received != 4 {
+		t.Errorf("after the move: %+v", s.Hops)
 	}
 }
 
@@ -622,9 +629,7 @@ func TestTCPDestinationKeepsItsSamples(t *testing.T) {
 	e.hybridTCP = true
 	round := func(destAt int) []HopStat {
 		p.round(destAt)
-		ttl := e.pickHybridDestTTL()
-		e.hops[ttl].sent++
-		e.recordDirectDestSample(ttl, "203.0.113.9", 20)
+		e.recordTCPSample(true, 20)
 		return e.Snapshot().Hops
 	}
 	check := func(when string, hops []HopStat, wantHops, wantSamples int) {
