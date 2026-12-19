@@ -34,11 +34,13 @@ Masar sends no usage or crash data, so watch the GitHub issues for the first few
 
 Do this when the app does not start, the update fails, or results are clearly wrong.
 
-1. Stop offering the new version. Masar offers only the release marked latest:
+1. Stop offering the new version. Masar offers only the release marked latest, so mark the previous one. For example, to go back from 1.2.0:
 
    ```powershell
-   gh release edit v1.0.0 --latest
+   gh release edit v1.1.0 --latest
    ```
+
+   1.1.0 is the oldest release that still exists, so it has nothing to go back to. Fix it with a newer version.
 
 2. Say so in the notes of the faulty release. People who already updated stay on it until a newer version is out, or they install the previous `Masar-Setup.exe` over it.
 3. Fix the problem and release the next number, such as 1.1.1. Do not move or reuse a tag.

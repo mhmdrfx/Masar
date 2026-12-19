@@ -2,7 +2,7 @@
 
 Notes for the maintainer. The package is `mhmdrfx.Masar`.
 
-**Status:** version 1.0.0 passed Microsoft's automatic checks and waits for a moderator in [microsoft/winget-pkgs#476844](https://github.com/microsoft/winget-pkgs/pull/476844). `manifests/` holds a copy of what was submitted. Keep the v1.0.0 release on GitHub, because the package downloads its installer from there.
+**Status:** [microsoft/winget-pkgs#476844](https://github.com/microsoft/winget-pkgs/pull/476844) submits version 1.1.0 and waits for Microsoft's checks and a moderator. `manifests/` holds a copy of what was submitted. Do not delete or replace the v1.1.0 release: the package downloads its installer from there and checks its SHA-256.
 
 ## After the package is accepted
 
@@ -12,14 +12,14 @@ Notes for the maintainer. The package is `mhmdrfx.Masar`.
    - **By hand:** install `Microsoft.WingetCreate` with winget, then run:
 
      ```powershell
-     wingetcreate update mhmdrfx.Masar --version 1.1.0 --urls https://github.com/mhmdrfx/Masar/releases/download/v1.1.0/Masar-Setup.exe --submit
+     wingetcreate update mhmdrfx.Masar --version 1.2.0 --urls https://github.com/mhmdrfx/Masar/releases/download/v1.2.0/Masar-Setup.exe --submit
      ```
 
 <div dir="rtl">
 
 ## بالعربية
 
-**الحالة:** اجتازت النسخة 1.0.0 فحوص مايكروسوفت الآلية، وهي بانتظار موافقة مشرف في [الطلب 476844](https://github.com/microsoft/winget-pkgs/pull/476844). لا تحذف إصدار 1.0.0 من GitHub، لأن الحزمة تنزّل المثبّت منه.
+**الحالة:** يقدّم [الطلب 476844](https://github.com/microsoft/winget-pkgs/pull/476844) النسخة 1.1.0، وهو بانتظار فحوص مايكروسوفت وموافقة مشرف. لا تحذف إصدار 1.1.0 من GitHub ولا تستبدل ملفه، لأن الحزمة تنزّل المثبّت منه وتفحص بصمته.
 
 **بعد القبول:** حدّث قسم winget في ملفي README، ثم أرسل كل إصدار جديد بإحدى الطريقتين:
 
