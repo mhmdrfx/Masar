@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { spokenVerdict } from "../lib/access.js";
 import { REPORT_THEME_CHOICES } from "../lib/themes.js";
 import StatusShape from "./StatusShape.jsx";
 
@@ -69,7 +70,10 @@ export function ReportTheme({ t, settings }) {
 export function Verdict({ level, title, detail, busy, children }) {
   return (
     <section className={busy ? "verdict busy" : "verdict"}>
-      <div className="verdict-text" role="status">
+      <p className="spoken" role="status">
+        {spokenVerdict({ title, detail, busy })}
+      </p>
+      <div className="verdict-text">
         {/* The key restarts the entrance animation when the status changes. */}
         <StatusShape key={level} level={level} />
         <div>

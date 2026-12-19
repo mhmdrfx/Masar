@@ -12,12 +12,13 @@ const pct = (v) => `${(v || 0).toFixed(1)}%`;
 /** One hop's state in a few words: { level, text }. */
 export function hopStatus(hop, hops, health, lang) {
   const ar = lang === "ar";
-  if (isSilent(hop)) {
+  const early = samplesOf(hops) < MIN_SAMPLES;
+  if (isSilent(hop) && !(early && hop === destinationOf(hops))) {
     return hop === destinationOf(hops)
       ? { level: BAD, text: ar ? "الوجهة لا ترد" : "Destination does not reply" }
       : { level: NONE, text: ar ? "لا يرد (طبيعي)" : "No reply (normal)" };
   }
-  if (samplesOf(hops) < MIN_SAMPLES) return { level: NONE, text: ar ? "العينات قليلة" : "Too few samples" };
+  if (early) return { level: NONE, text: ar ? "العينات قليلة" : "Too few samples" };
   const level = hopLevel(hop, hops, health);
   if (health?.culpritHop === hop.hop) return { level, text: ar ? "الخلل يبدأ هنا" : "Problem starts here" };
   if (isLimited(hop, hops)) return { level, text: ar ? "يرد على بعض الفحوص فقط" : "Answers some probes only" };

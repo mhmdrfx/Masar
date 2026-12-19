@@ -72,7 +72,7 @@ export default function DnsScreen({ t, lang, dns }) {
         </button>
       </form>
 
-      <Verdict {...headline({ t, lang, dns })}>
+      <Verdict {...headline({ t, lang, dns })} busy={loading}>
         {report && !loading ? (
           <Facts
             items={[

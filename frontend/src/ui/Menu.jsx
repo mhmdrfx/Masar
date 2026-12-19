@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { stepIndex } from "../lib/access.js";
 
 /** Button with a drop-down list. `items` is { label, run, disabled, divider }[]. */
 export default function Menu({ label, items, note }) {
@@ -19,8 +20,7 @@ export default function Menu({ label, items, note }) {
       e.preventDefault();
       const list = [...box.current.querySelectorAll(".menu button:not(:disabled)")];
       const at = list.indexOf(document.activeElement);
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      list[(at + step + list.length) % list.length]?.focus();
+      list[stepIndex(at, e.key === "ArrowDown" ? 1 : -1, list.length)]?.focus();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -31,7 +31,7 @@ export default function Menu({ label, items, note }) {
   }, [open]);
 
   return (
-    <div className="menu-box" ref={box}>
+    <div className="menu-box" ref={box} onBlur={(e) => e.relatedTarget && !box.current.contains(e.relatedTarget) && setOpen(false)}>
       <button ref={trigger} type="button" className="btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {label}
       </button>
@@ -44,6 +44,8 @@ export default function Menu({ label, items, note }) {
               disabled={item.disabled}
               className={item.divider ? "divided" : undefined}
               onClick={() => {
+                // The item is about to go, so hand the focus back first.
+                trigger.current?.focus();
                 setOpen(false);
                 item.run();
               }}

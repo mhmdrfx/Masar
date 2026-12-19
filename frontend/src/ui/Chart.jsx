@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { sampleForKey } from "../lib/access.js";
 
 const W = 600;
 const H = 100;
@@ -10,10 +11,13 @@ const niceMax = (v) => {
 
 /**
  * Line chart over time, always left to right.
+ * The pointer or the arrow keys read single samples.
  * points: { v: number|null, lost?, mark?, note? }[]; slots: how many the full width holds.
  */
 export default function LineChart({ points, slots, label, unit = "ms", area = false, live = false, max: fixedMax, axis = true, from, to, dir, lostText, markText, emptyText }) {
   const [hover, setHover] = useState(null);
+  // Set on a key press only, so a chart that keeps moving does not talk by itself.
+  const [spoken, setSpoken] = useState("");
 
   const n = Math.max(slots || 0, points.length, 2);
   // Recent samples sit at the right edge; a partly filled series starts mid-chart.
@@ -41,17 +45,45 @@ export default function LineChart({ points, slots, label, unit = "ms", area = fa
     const i = Math.round(((e.clientX - box.left) / box.width) * (n - 1)) - off;
     setHover(i >= 0 && i < points.length ? i : null);
   };
+  const describe = (tip) =>
+    [tip.note, tip.v === null ? lostText : `${tip.v.toFixed(1)} ${unit}`, tip.lost && tip.v !== null && lostText, tip.mark && markText]
+      .filter(Boolean)
+      .join(" · ");
   const tip = hover === null ? null : points[hover];
-  const tipText = tip
-    ? [tip.note, tip.v === null ? lostText : `${tip.v.toFixed(1)} ${unit}`, tip.lost && tip.v !== null && lostText, tip.mark && markText]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
+
+  const read = (i) => {
+    setHover(i);
+    setSpoken(describe(points[i]));
+  };
+  const onKeyDown = (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const i = sampleForKey(e.key, tip ? hover : null, points.length);
+    if (i === null) return;
+    e.preventDefault();
+    read(i);
+  };
+  const reader = points.length
+    ? {
+        role: "slider",
+        tabIndex: 0,
+        "aria-label": label,
+        "aria-valuemin": 1,
+        "aria-valuemax": points.length,
+        "aria-valuenow": (tip ? hover : points.length - 1) + 1,
+        "aria-valuetext": spoken || describe(points[points.length - 1]),
+        onKeyDown,
+        onFocus: () => read(tip ? hover : points.length - 1),
+        onBlur: () => {
+          setHover(null);
+          setSpoken("");
+        },
+      }
+    : {};
 
   return (
     <div className="chart" dir="ltr">
-      <div className={`plot${axis ? " with-axis" : ""}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
+      <div className={`plot${axis ? " with-axis" : ""}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)} {...reader}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" {...(points.length ? { "aria-hidden": true } : { role: "img", "aria-label": label })}>
           <path d={axis ? `M0 0H${W}M0 50H${W}M0 ${H}H${W}` : `M0 ${H}H${W}`} className="grid" />
           {area && line ? <path d={`${line}L${lastX} ${H}L0 ${H}Z`} className="area" /> : null}
           <path d={line} className="line" />
@@ -79,7 +111,7 @@ export default function LineChart({ points, slots, label, unit = "ms", area = fa
           <>
             <i className="cross" style={{ left: `${x(hover)}%` }} />
             <span className={`tip${x(hover) > 50 ? " flip" : ""}`} dir={dir} style={{ left: `${x(hover)}%` }}>
-              <bdi>{tipText}</bdi>
+              <bdi>{describe(tip)}</bdi>
             </span>
           </>
         ) : null}

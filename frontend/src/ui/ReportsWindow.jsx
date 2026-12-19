@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { MIN_SAMPLES } from "../lib/constants.js";
 import { isolate, metricGuide } from "../lib/metrics.js";
 import { buildTextSummary, evaluateReadinessFront } from "../lib/reports.js";
@@ -9,6 +9,8 @@ import StatusShape from "./StatusShape.jsx";
 /** Saving and copying reports, what the connection suits, and what each reading means. */
 export default function ReportsWindow({ t, lang, settings, snapshot, version, exports, alert, onClose }) {
   const closeButton = useRef(null);
+  // Read while rendering: once the page behind turns inert, the focus is gone.
+  const [opener] = useState(() => document.activeElement);
   const hops = snapshot?.hops || [];
   const ready = samplesOf(hops) >= MIN_SAMPLES;
   const uses = evaluateReadinessFront(destinationOf(hops), lang === "ar");
@@ -17,7 +19,10 @@ export default function ReportsWindow({ t, lang, settings, snapshot, version, ex
     closeButton.current?.focus();
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
   }, []);
 
   const formats = [
@@ -30,12 +35,12 @@ export default function ReportsWindow({ t, lang, settings, snapshot, version, ex
   return (
     <div className="overlay" onClick={onClose}>
       <div className="window" role="dialog" aria-modal="true" aria-label={t.reportCentre} onClick={(e) => e.stopPropagation()}>
-        <header className="window-head">
+        <div className="window-head">
           <h1>{t.reportCentre}</h1>
           <button ref={closeButton} type="button" className="btn" onClick={onClose}>
             {t.close}
           </button>
-        </header>
+        </div>
         {alert}
 
         <div className="scroll">

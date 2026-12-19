@@ -11,7 +11,7 @@
   --panel: #1f1f1d;
   --field: #121211;
   --line: #31302d;
-  --edge: #55534d;
+  --edge: #6f6c65;
   --ink: #efede8;
   --mute: #aaa79f;
   --accent: #dc8f5c;
@@ -1583,6 +1583,92 @@ kbd {
   background: var(--ink);
   color: var(--bg);
   font: 600 18px/1.5 var(--mono);
+}
+
+/* Text for screen readers only. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Windows contrast themes ----------
+   Windows replaces every background here, which would hide what is selected and every bar
+   drawn as a background. Those keep their fill, in the colours of the Windows theme. */
+
+@media (forced-colors: active) {
+  [data-theme] {
+    --bg: Canvas;
+    --side: Canvas;
+    --panel: Canvas;
+    --field: Canvas;
+    --sel: Canvas;
+    --line: CanvasText;
+    --edge: CanvasText;
+    --ink: CanvasText;
+    --mute: CanvasText;
+    --data: CanvasText;
+    --good: CanvasText;
+    --warn: CanvasText;
+    --bad: CanvasText;
+    --accent: Highlight;
+    --on: HighlightText;
+  }
+  .btn.primary,
+  .segment-on,
+  .sidebar :is(.here, .live, button[aria-current]),
+  .choice,
+  .hops tr.selected,
+  .hop-no::before,
+  .range :is(.span, .avg),
+  .bars b,
+  .progress i,
+  .update-progress b,
+  .flow::before,
+  .plot :is(i, .tip),
+  .zoom-hint bdi {
+    forced-color-adjust: none;
+  }
+  .sidebar .here {
+    background: Highlight;
+  }
+  .sidebar button[aria-current] {
+    --accent: HighlightText;
+    background: none;
+    color: HighlightText;
+  }
+  .choice {
+    color: CanvasText;
+  }
+  .choice[aria-pressed="true"] {
+    outline: 3px solid Highlight;
+  }
+  .choice[aria-pressed="true"]:focus-visible {
+    outline: 3px double CanvasText;
+  }
+  .hops tbody tr.selected {
+    --line: HighlightText;
+    --edge: HighlightText;
+    --mute: HighlightText;
+    --data: HighlightText;
+    --good: HighlightText;
+    --warn: HighlightText;
+    --bad: HighlightText;
+    --accent: HighlightText;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .bars i,
+  .update-progress i {
+    outline: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .dial-track {
+    opacity: 0.3;
+  }
 }
 
 /* ---------- Motion ----------

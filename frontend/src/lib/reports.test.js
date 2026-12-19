@@ -72,3 +72,12 @@ test("CSV starts with a BOM and cannot run formulas", () => {
 test("JSON keeps every hop", () => {
   assert.equal(JSON.parse(buildJsonReport(path(), "1.0.0")).hops.length, 5);
 });
+
+test("a silent destination is not called a fault before there are enough samples", () => {
+  const snap = path();
+  const last = snap.hops.at(-1);
+  Object.assign(last, { received: 0, lossPercent: 100 });
+  assert.equal(hopStatus(last, snap.hops, {}, "en").level, BAD);
+  for (const h of snap.hops) h.sent = 3;
+  assert.equal(hopStatus(last, snap.hops, {}, "en").level, NONE);
+});

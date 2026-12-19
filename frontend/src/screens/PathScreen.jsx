@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { PRESETS } from "../lib/constants.js";
+import { hopStatus } from "../lib/reports.js";
 import {
   chartPoints,
   destinationOf,
-  hopLevel,
   hopNetwork,
   isLimited,
   isSilent,
@@ -145,12 +145,13 @@ function Hops({ t, lang, trace, hops }) {
           <tbody>
             {hops.map((h, i) => {
               const silent = isSilent(h);
+              const status = hopStatus(h, hops, snapshot.health, lang);
               const [net, place] = hopNetwork(h, lang);
               return (
                 <tr key={h.hop} className={h === selected ? "selected" : undefined} onClick={() => setPicked(h.hop)}>
                   <td>
                     <div className="hop-no" style={{ "--i": i }}>
-                      <StatusShape level={hopLevel(h, hops, snapshot.health)} size={14} />
+                      <StatusShape level={status.level} size={14} label={status.text} />
                       <span className="mono">{h.hop}</span>
                     </div>
                   </td>
