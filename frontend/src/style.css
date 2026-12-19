@@ -1808,10 +1808,8 @@ kbd {
   .bars b {
     transition: width 420ms ease-out;
   }
-  .range .span,
-  .range .avg {
-    transition: inset-inline-start 420ms ease-out, width 420ms ease-out;
-  }
+  /* The range bars have no transition: they move a pixel with nearly every reply, so one
+     would redo the page layout on every frame for as long as a trace runs. */
   .plot .head {
     animation: beat 1.4s ease-out infinite;
   }
@@ -1819,7 +1817,8 @@ kbd {
   /* Work in progress. */
   .verdict.busy .shape,
   .sidebar .live {
-    animation: breathe 1.4s ease-in-out infinite;
+    /* In steps, so the screen is not redrawn on every frame for a slow fade. */
+    animation: breathe 1.4s steps(8) infinite;
   }
   .dial-search {
     animation: sweep 1.5s ease-in-out infinite alternate;
