@@ -1,7 +1,9 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const { execFile } = require("child_process");
+const { encodeGif } = require("./gif.cjs");
 
 const DIST_DIR = path.resolve(__dirname, "..", "frontend", "dist");
 const OUT_DIR = path.resolve(__dirname, "..", "docs", "screenshots");
@@ -55,6 +57,7 @@ const server = http.createServer((req, res) => {
 });
 
 const PORT = 43210;
+const SECONDS = 60;
 
 function runChromeCapture(args) {
   return new Promise((resolve, reject) => {
@@ -76,47 +79,69 @@ server.listen(PORT, "127.0.0.1", async () => {
   });
 
   const targets = [
-    shot("masar-hero.png", "lang=ar&theme=paper&tab=mtr&trace=1"),
     ...["en", "ar"].flatMap((lang) => [
-      shot(`masar-mtr-${lang}.png`, `lang=${lang}&theme=charcoal&tab=mtr&trace=1`),
       shot(`masar-speed-live-${lang}.png`, `lang=${lang}&theme=charcoal&tab=speed&speed=download`),
       shot(`masar-speed-score-${lang}.png`, `lang=${lang}&theme=charcoal&tab=speed&speed=complete`),
     ]),
   ];
 
-  for (const t of targets) {
-    const outPath = path.join(OUT_DIR, t.name);
-    console.log(`Capturing ${t.name} from ${t.url} ...`);
-
-    const args = [
+  const capture = (t, outPath, scale, profile) =>
+    runChromeCapture([
       "--headless=new",
       "--disable-gpu",
       "--no-first-run",
       "--no-default-browser-check",
       "--force-prefers-reduced-motion",
       "--virtual-time-budget=1500",
+      `--user-data-dir=${profile}`,
       `--window-size=${t.width},${t.height}`,
-      "--force-device-scale-factor=2",
+      `--force-device-scale-factor=${scale}`,
       "--hide-scrollbars",
+      "--disable-lcd-text",
       `--screenshot=${outPath}`,
       t.url,
-    ];
+    ]);
 
-    try {
-      await runChromeCapture(args);
-      if (fs.existsSync(outPath)) {
-        const sz = fs.statSync(outPath).size;
-        console.log(`✓ Generated ${t.name} (${Math.round(sz / 1024)} KB)`);
-      } else {
-        console.error(`✗ File not created: ${outPath}`);
-      }
-    } catch (err) {
-      console.error(`Error capturing ${t.name}:`, err.message);
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "masar-capture-"));
+  const done = (name) => console.log(`✓ ${name} (${Math.round(fs.statSync(path.join(OUT_DIR, name)).size / 1024)} KB)`);
+
+  try {
+    for (const t of targets) {
+      await capture(t, path.join(OUT_DIR, t.name), 2, path.join(work, "profile-0"));
+      done(t.name);
     }
+
+    // One frame for each second of a one-minute trace, played four times faster.
+    for (const lang of ["en", "ar"]) {
+      const name = `masar-trace-${lang}.gif`;
+      const ticks = Array.from({ length: SECONDS }, (_, i) => i + 1);
+      const frame = (tick) => path.join(work, `${lang}-${tick}.png`);
+      const queue = [...ticks];
+      await Promise.all(
+        Array.from({ length: 6 }, async (_, worker) => {
+          for (let tick = queue.shift(); tick; tick = queue.shift()) {
+            const query = `lang=${lang}&theme=charcoal&tab=mtr&trace=1&tick=${tick}`;
+            await capture(shot("", query), frame(tick), 1.5, path.join(work, `profile-${worker}`));
+          }
+        })
+      );
+      // The full result comes first: it is what people see when they turn animation off.
+      const order = [SECONDS, ...ticks.slice(0, -1)];
+      const gif = encodeGif(
+        order.map((tick) => fs.readFileSync(frame(tick))),
+        order.map((tick) => (tick === SECONDS ? 3000 : 250))
+      );
+      fs.writeFileSync(path.join(OUT_DIR, name), gif);
+      done(name);
+    }
+  } catch (err) {
+    console.error("Capture failed:", err.message);
+    process.exitCode = 1;
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 
   server.close(() => {
-    console.log("Server closed. All screenshots captured successfully.");
-    process.exit(0);
+    process.exit();
   });
 });
