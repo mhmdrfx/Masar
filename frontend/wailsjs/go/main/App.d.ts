@@ -30,8 +30,6 @@ export function RunPortScan(arg1:string,arg2:Array<number>):Promise<nettools.Por
 
 export function RunPortScanSpec(arg1:string,arg2:string):Promise<nettools.PortScanReport>;
 
-export function RunSpeedBenchmark():Promise<nettools.SpeedSnapshot>;
-
 export function RunTLSInspect(arg1:string,arg2:number):Promise<nettools.TLSCertReport>;
 
 export function SaveReport(arg1:string,arg2:string,arg3:string):Promise<string>;

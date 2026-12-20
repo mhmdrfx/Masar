@@ -54,10 +54,6 @@ export function RunPortScanSpec(arg1, arg2) {
   return window['go']['main']['App']['RunPortScanSpec'](arg1, arg2);
 }
 
-export function RunSpeedBenchmark() {
-  return window['go']['main']['App']['RunSpeedBenchmark']();
-}
-
 export function RunTLSInspect(arg1, arg2) {
   return window['go']['main']['App']['RunTLSInspect'](arg1, arg2);
 }

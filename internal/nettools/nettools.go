@@ -133,9 +133,6 @@ type SpeedSnapshot struct {
 	UpdatedAt         string         `json:"updatedAt"`
 }
 
-// SpeedReport is kept for backward compatibility with single-shot calls.
-type SpeedReport = SpeedSnapshot
-
 var commonPortServices = map[int]string{
 	21:    "FTP",
 	22:    "SSH",
@@ -2171,18 +2168,6 @@ func computeBenchmarkScore(samples []float64, discardRampCount int) float64 {
 		return 0
 	}
 	return computeTrimmedScore(valid)
-}
-
-// RunSpeedBenchmark runs a single complete benchmark for one-shot callers.
-func RunSpeedBenchmark() (SpeedReport, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
-	var last SpeedSnapshot
-	RunLiveSpeedBenchmark(ctx, func(snap SpeedSnapshot) {
-		last = snap
-	})
-	last.Running = false
-	return last, nil
 }
 
 func round1(val float64) float64 {
