@@ -1,0 +1,100 @@
+ping 2% running=true streams=4 down=0/0 up=0/0 ping=0 loss=0 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 3% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 4% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 5% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 6% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 6% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 7% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 8% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 9% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 9% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 10% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 11% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 12% running=true streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+error 12% running=false streams=4 down=0/0 up=0/0 ping=0 loss=100 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+
+last snapshot: {
+ "seq": 0,
+ "running": false,
+ "completed": false,
+ "progress": 12,
+ "phase": "error",
+ "error": "Unable to reach speed benchmark servers. Check your internet connection, proxy, or firewall.",
+ "connectionMode": "multi",
+ "activeStreams": 4,
+ "downloadMbps": 0,
+ "peakDownloadMbps": 0,
+ "finalDownloadMbps": 0,
+ "uploadMbps": 0,
+ "peakUploadMbps": 0,
+ "finalUploadMbps": 0,
+ "downloadLowMbps": 0,
+ "downloadHighMbps": 0,
+ "uploadLowMbps": 0,
+ "uploadHighMbps": 0,
+ "serverLimited": false,
+ "pingMs": 0,
+ "bestPingMs": 0,
+ "maxPingMs": 0,
+ "loadedPingMs": 0,
+ "downloadLatencyMs": 0,
+ "uploadLatencyMs": 0,
+ "jitterMs": 0,
+ "packetLoss": 100,
+ "totalMB": 0,
+ "clientIp": "198.51.100.7",
+ "clientIsp": "Test ISP",
+ "clientLocation": "",
+ "serverName": "Test server",
+ "serverLocation": "",
+ "downloadHistory": [],
+ "uploadHistory": [],
+ "pingHistory": [],
+ "edgePings": [
+  {
+   "provider": "Cloudflare Anycast Edge",
+   "endpoint": "1.1.1.1:443",
+   "latencyMs": 0,
+   "avgMs": 0,
+   "bestMs": 0,
+   "history": [],
+   "status": "timeout"
+  },
+  {
+   "provider": "Google Public Edge",
+   "endpoint": "8.8.8.8:443",
+   "latencyMs": 0,
+   "avgMs": 0,
+   "bestMs": 0,
+   "history": [],
+   "status": "timeout"
+  },
+  {
+   "provider": "Quad9 Security Edge",
+   "endpoint": "9.9.9.9:443",
+   "latencyMs": 0,
+   "avgMs": 0,
+   "bestMs": 0,
+   "history": [],
+   "status": "timeout"
+  },
+  {
+   "provider": "OpenDNS / Cisco Edge",
+   "endpoint": "208.67.222.222:443",
+   "latencyMs": 0,
+   "avgMs": 0,
+   "bestMs": 0,
+   "history": [],
+   "status": "timeout"
+  }
+ ],
+ "updatedAt": ""
+}
+
+network:
+1 x client network=tcp4 addr=192.0.2.1:443 read=8192 write=8192 send buffer=0
+1 x dial tcp 1.1.1.1:443 timeout=950ms
+1 x dial tcp 208.67.222.222:443 timeout=950ms
+1 x dial tcp 8.8.8.8:443 timeout=950ms
+1 x dial tcp 9.9.9.9:443 timeout=950ms
+12 x dial tcp4 192.0.2.1:443 timeout=850ms

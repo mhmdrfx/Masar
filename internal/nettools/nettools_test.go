@@ -333,7 +333,7 @@ func TestClassifyPortDialError(t *testing.T) {
 }
 
 func TestSpeedHTTPClientBlocksOffOriginAndDowngradeRedirects(t *testing.T) {
-	tr, cl := newSpeedHTTP1Client(8*1024, 8*1024, nil)
+	tr, cl := newPinnedSpeedHTTP1Client(speedClientConfig{readBuf: 8 * 1024, writeBuf: 8 * 1024})
 	defer tr.CloseIdleConnections()
 
 	cases := []struct {
