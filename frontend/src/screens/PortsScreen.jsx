@@ -6,10 +6,11 @@ import StatusShape from "../ui/StatusShape.jsx";
 const SETS = ["common", "web", "database", "remote"];
 const ORDER = { open: 0, filtered: 1, closed: 2 };
 
-function headline({ t, lang, ports, open }) {
+function headline({ t, lang, ports, open, silent }) {
   const { report, loading } = ports.scan;
   if (loading) return { level: NONE, title: t.scanning, detail: ports.host };
   if (!report) return { level: NONE, title: t.ports, detail: t.portsEmpty };
+  const host = report.resolvedIp && report.resolvedIp !== report.host ? `${report.host} (${report.resolvedIp})` : report.host;
   return {
     level: open ? GOOD : NONE,
     title: !open
@@ -17,7 +18,7 @@ function headline({ t, lang, ports, open }) {
       : lang === "ar"
       ? `المنافذ المفتوحة: ${open} من ${report.totalPorts}`
       : `${open} of ${report.totalPorts} ports open`,
-    detail: report.resolvedIp && report.resolvedIp !== report.host ? `${report.host} (${report.resolvedIp})` : report.host,
+    detail: silent ? `\u2066${host}\u2069 ${t.hostSilent}` : host,
   };
 }
 
@@ -70,7 +71,7 @@ export default function PortsScreen({ t, lang, ports }) {
         </button>
       </form>
 
-      <Verdict {...headline({ t, lang, ports, open })}>
+      <Verdict {...headline({ t, lang, ports, open, silent: results.length > 0 && count("filtered") === results.length })}>
         {report && !scan.loading ? (
           <Facts
             items={[
@@ -114,7 +115,7 @@ export default function PortsScreen({ t, lang, ports }) {
               </tbody>
             </table>
           </div>
-        ) : scan.loading ? null : (
+        ) : (
           <div className="empty">
             <Suggestions values={["8.8.8.8", "1.1.1.1", "google.com", "cloudflare.com"]} onPick={ports.setHost} />
           </div>

@@ -122,6 +122,8 @@ const en = {
   signed: "signed",
   dnsEmpty: "Shows A, AAAA, CNAME, MX, NS, TXT, SOA and CAA records, or the PTR name of an IP address.",
   dnsNone: "No records found",
+  dnsNoName: "This domain does not exist",
+  dnsUnanswered: "No answer for:",
 
   host: "Host",
   hostHint: "Host or IP, such as 8.8.8.8",
@@ -139,6 +141,7 @@ const en = {
   resolvedIp: "Address",
   portsEmpty: "Open ports are listed first. Scan only hosts you own or have permission to test.",
   noOpenPorts: "No open ports",
+  hostSilent: "gave no reply. It may be off or behind a firewall.",
   tls: "TLS certificate",
   tlsPort: "Port",
   inspect: "Check certificate",
@@ -361,6 +364,8 @@ const ar = {
   signed: "موقّع",
   dnsEmpty: "يعرض سجلات A وAAAA وCNAME وMX وNS وTXT وSOA وCAA، أو اسم PTR لعنوان IP.",
   dnsNone: "لا توجد سجلات",
+  dnsNoName: "هذا النطاق غير موجود",
+  dnsUnanswered: "لم يصل رد عن:",
 
   host: "المضيف",
   hostHint: "مضيف أو عنوان، مثل 8.8.8.8",
@@ -378,6 +383,7 @@ const ar = {
   resolvedIp: "العنوان",
   portsEmpty: "تظهر المنافذ المفتوحة أولًا. افحص فقط الأجهزة التي تملكها أو لديك إذن بفحصها.",
   noOpenPorts: "لا توجد منافذ مفتوحة",
+  hostSilent: "لم يرد. قد يكون متوقفًا أو خلف جدار حماية.",
   tls: "شهادة TLS",
   tlsPort: "المنفذ",
   inspect: "افحص الشهادة",

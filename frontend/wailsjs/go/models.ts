@@ -186,6 +186,8 @@ export namespace nettools {
 	    queryTimeMs: number;
 	    records: DNSRecordItem[];
 	    checkedAt: string;
+	    notFound?: boolean;
+	    unanswered?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new DNSReport(source);
@@ -200,6 +202,8 @@ export namespace nettools {
 	        this.queryTimeMs = source["queryTimeMs"];
 	        this.records = this.convertValues(source["records"], DNSRecordItem);
 	        this.checkedAt = source["checkedAt"];
+	        this.notFound = source["notFound"];
+	        this.unanswered = source["unanswered"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

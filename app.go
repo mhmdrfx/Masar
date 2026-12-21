@@ -433,8 +433,3 @@ func (a *App) RunPortScanSpec(host string, portSpec string) (nettools.PortScanRe
 func (a *App) RunTLSInspect(host string, port int) (nettools.TLSCertReport, error) {
 	return nettools.InspectTLS(host, port)
 }
-
-// RunSpeedBenchmark runs a one-shot speed benchmark for backward compatibility.
-func (a *App) RunSpeedBenchmark() (nettools.SpeedReport, error) {
-	return nettools.RunSpeedBenchmark()
-}

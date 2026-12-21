@@ -8,18 +8,21 @@ const RESOLVERS = [
   ["9.9.9.9", "Quad9"],
 ];
 
+const bySystem = (report) => !report.resolver || report.resolver.toLowerCase().startsWith("system");
+
 function headline({ t, lang, dns }) {
   const { report, loading } = dns;
   if (loading) return { level: NONE, title: t.lookingUp, detail: dns.target };
   if (!report) return { level: NONE, title: t.dns, detail: t.dnsEmpty };
-  const system = !report.resolver || report.resolver.toLowerCase().startsWith("system");
+  const system = bySystem(report);
   const name = system ? t.systemResolver : report.resolver;
   const doh = report.useDoH && !/doh/i.test(name) ? " (DoH)" : "";
   const found = report.records?.length > 0;
+  const missing = report.unanswered || [];
   return {
-    level: found ? GOOD : WARN,
-    title: !found ? t.dnsNone : lang === "ar" ? `النطاق \u2068${report.target}\u2069 يرد` : `${report.target} resolves`,
-    detail: `${t.resolver}: ${name}${doh}`,
+    level: found && !missing.length ? GOOD : WARN,
+    title: report.notFound ? t.dnsNoName : !found ? t.dnsNone : lang === "ar" ? `النطاق \u2068${report.target}\u2069 يرد` : `${report.target} resolves`,
+    detail: `${t.resolver}: ${name}${doh}${missing.length ? `. ${t.dnsUnanswered} \u2066${missing.join(", ")}\u2069` : ""}`,
   };
 }
 
@@ -79,7 +82,8 @@ export default function DnsScreen({ t, lang, dns }) {
               [t.records, String(records.length)],
               [t.slowest, slowest > 0 && slowest.toFixed(1), " ms"],
               [t.allQueries, report.queryTimeMs > 0 && report.queryTimeMs.toFixed(0), " ms"],
-              [t.dnssec, report.dnssecValidated ? t.verified : t.notVerified],
+              // Windows does not say whether it checked the signatures.
+              [t.dnssec, bySystem(report) ? "" : report.dnssecValidated ? t.verified : t.notVerified],
             ]}
           />
         ) : null}

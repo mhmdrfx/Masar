@@ -26,6 +26,7 @@ const (
 	MaxHops        = 30
 	PollInterval   = 1 * time.Second
 	ProbeSpacing   = 5 * time.Millisecond
+	RoundShift     = 130 * time.Millisecond // longer than the gap described at shiftRound
 	PacketTimeout  = 800 * time.Millisecond
 	DNSTimeout     = 1500 * time.Millisecond
 	GeoTimeout     = 1800 * time.Millisecond
@@ -157,16 +158,25 @@ type Engine struct {
 	targetPort       int
 	protocolOverride string
 	hybridTCP        bool
-	hybridDestTTL    int
-	l4PortCursor     uint32
 	icmpID           int
 	mu               sync.RWMutex
 	hops             map[int]*hopInternal
 	inFlight         map[uint16]probeRecord
 	seqCounter       uint16
-	maxDestTTL       int
-	destSeenRound    bool
-	destMissRounds   int
+	// maxDestTTL is how far probes go. destTTL is where the destination is known to be, or 0.
+	// They differ only while a destination that went quiet is looked for farther away.
+	maxDestTTL int
+	destTTL    int
+	// nearestDest is the lowest TTL at which the destination replied in the current round, or 0.
+	nearestDest    int
+	destMissRounds int
+	fartherRounds  int
+	rounds         int
+	// tcpPlaceProof is for TCP mode, where the place of the destination can be a guess (0). A ping
+	// reply from it proves the place, and router replies there use the proof up.
+	tcpPlaceProof int
+	// onLink is set when the target is in this device's own network, with no router in between.
+	onLink bool
 
 	emitMu      sync.Mutex
 	lastEmit    time.Time
@@ -201,11 +211,7 @@ func NewEngineWithMode(target string, mode string, onUpdate func(TraceSnapshot))
 
 	hops := make(map[int]*hopInternal, MaxHops)
 	for ttl := 1; ttl <= MaxHops; ttl++ {
-		hops[ttl] = &hopInternal{
-			hop:      ttl,
-			ipCounts: make(map[string]int, 2),
-			history:  make([]float64, 0, MaxHistorySize),
-		}
+		hops[ttl] = newHop(ttl)
 	}
 
 	return &Engine{
@@ -218,8 +224,34 @@ func NewEngineWithMode(target string, mode string, onUpdate func(TraceSnapshot))
 		hops:       hops,
 		inFlight:   make(map[uint16]probeRecord),
 		maxDestTTL: MaxHops,
+		onLink:     isOnLink(destIP),
 		onUpdate:   onUpdate,
 	}, nil
+}
+
+func newHop(ttl int) *hopInternal {
+	return &hopInternal{hop: ttl, ipCounts: make(map[string]int, 2), history: make([]float64, 0, MaxHistorySize)}
+}
+
+func isOwnAddress(ip string) bool {
+	return anyOwnNetwork(func(n *net.IPNet) bool { return n.IP.String() == ip })
+}
+
+func isOnLink(ip net.IP) bool {
+	return anyOwnNetwork(func(n *net.IPNet) bool { return n.Contains(ip) })
+}
+
+func anyOwnNetwork(match func(*net.IPNet) bool) bool {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && match(n) {
+			return true
+		}
+	}
+	return false
 }
 
 func resolveTargetIP(rawHost string) (net.IP, bool, error) {
@@ -287,7 +319,7 @@ func isPermissionError(err error) bool {
 func (e *Engine) Run(ctx context.Context) error {
 	switch e.probeMode {
 	case ProbeTCP:
-		return e.runTCPMTR(ctx)
+		return e.runHybridTCP(ctx)
 	case ProbeUDP:
 		return e.runUDPMTR(ctx)
 	default:
@@ -372,30 +404,103 @@ func (e *Engine) runSocketPlatform(ctx context.Context) error {
 	}
 }
 
+// beginSweepRound settles where the destination is from the replies of the last round, and
+// returns how far to probe in the next one.
 func (e *Engine) beginSweepRound() int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	// If an active route lengthens beyond the previously discovered destination TTL,
-	// recover dynamically after two consecutive missed rounds at maxDestTTL.
-	if e.maxDestTTL < MaxHops {
-		if !e.destSeenRound {
+	e.rounds++
+	if e.destTTL > 0 {
+		switch {
+		case e.nearestDest == 0:
+			// A short outage or a longer route. Probe farther, but keep showing the known path.
+			e.fartherRounds = 0
 			e.destMissRounds++
-		} else {
-			e.destMissRounds = 0
-		}
-		if e.destMissRounds >= 2 {
-			for ttl := 1; ttl <= MaxHops; ttl++ {
-				if h, ok := e.hops[ttl]; ok {
-					h.reachedDest = false
-				}
+			if e.destMissRounds >= 2 {
+				e.maxDestTTL = MaxHops
 			}
-			e.maxDestTTL = MaxHops
-			e.destMissRounds = 0
+		case e.nearestDest > e.destTTL:
+			// Lost packets look the same as a longer route, so wait for a third round.
+			e.fartherRounds++
+			if e.fartherRounds >= 3 {
+				e.moveDestination(e.nearestDest)
+			}
 		}
 	}
-	e.destSeenRound = false
+	e.nearestDest = 0
 	return e.maxDestTTL
+}
+
+// shiftRound reports whether the next round should start a little later than one second after the
+// last. Some providers drop ICMP for about 50 ms twice a second. A round sent exactly every second
+// then meets that gap every time, or never: the same good line showed 0% loss or 100%. Moving on
+// after a miss avoids the first case. So does moving in the first rounds while the hop before the
+// destination is silent, because the gap may be hiding a nearer place of the destination.
+func (e *Engine) shiftRound() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.rounds < 4 && (e.destTTL == 0 || (e.destTTL > 1 && e.hops[e.destTTL-1].received == 0)) {
+		return true
+	}
+	return e.destTTL > 0 && e.nearestDest != e.destTTL
+}
+
+// noteDestReply is called for each reply from the destination. The caller holds e.mu.
+func (e *Engine) noteDestReply(ttl int) {
+	if e.nearestDest == 0 || ttl < e.nearestDest {
+		e.nearestDest = ttl
+	}
+	if e.destTTL == 0 || ttl <= e.destTTL {
+		e.moveDestination(ttl)
+	}
+}
+
+// moveDestination sets the hop of the destination. Hops that are no longer on the path, the place
+// where the destination was before, and a new place with replies from a router start again empty.
+// In TCP mode the destination keeps its samples, which do not depend on its place.
+// The caller holds e.mu.
+func (e *Engine) moveDestination(ttl int) {
+	e.destMissRounds, e.fartherRounds = 0, 0
+	if ttl == e.destTTL && ttl == e.maxDestTTL {
+		return
+	}
+	if ttl != e.destTTL {
+		dest := e.hops[e.destTTL] // nil when it was not known yet
+		for ip := range e.hops[ttl].ipCounts {
+			if ip != e.destIP.String() {
+				e.resetHop(ttl)
+				break
+			}
+		}
+		if e.hybridTCP && dest != nil {
+			// Pings on their way to the old place are not part of the TCP count.
+			for seq, p := range e.inFlight {
+				if p.ttl == e.destTTL {
+					e.dropProbe(seq)
+				}
+			}
+			e.resetHop(ttl)
+			dest.hop = ttl
+			e.hops[ttl] = dest
+		}
+	}
+	for n, h := range e.hops {
+		if n > ttl || (n < ttl && h.reachedDest) {
+			e.resetHop(n)
+		}
+	}
+	e.destTTL, e.maxDestTTL = ttl, ttl
+	e.hops[ttl].reachedDest = true
+}
+
+func (e *Engine) resetHop(ttl int) {
+	e.hops[ttl] = newHop(ttl)
+	for seq, p := range e.inFlight {
+		if p.ttl == ttl {
+			delete(e.inFlight, seq)
+		}
+	}
 }
 
 // recordLost closes a probe that got no answer.
@@ -669,6 +774,14 @@ func (h *hopInternal) addSample(v float64) {
 }
 
 func (e *Engine) applyHopSample(h *hopInternal, ttl int, peerIP string, rttMs float64, isDest bool) {
+	if isDest || peerIP == e.destIP.String() {
+		e.noteDestReply(ttl)
+		if fresh := e.hops[ttl]; fresh != h {
+			h = fresh
+			h.sent++
+		}
+		h.reachedDest = true
+	}
 	if peerIP != "" {
 		if h.ipCounts == nil {
 			h.ipCounts = make(map[string]int, 2)
@@ -707,15 +820,6 @@ func (e *Engine) applyHopSample(h *hopInternal, ttl int, peerIP string, rttMs fl
 		h.history = h.history[len(h.history)-MaxHistorySize:]
 	}
 	h.addSample(round1(rttMs))
-
-	if isDest || peerIP == e.destIP.String() {
-		h.reachedDest = true
-		e.destSeenRound = true
-		e.destMissRounds = 0
-		if ttl < e.maxDestTTL {
-			e.maxDestTTL = ttl
-		}
-	}
 }
 
 func (e *Engine) recordReply(seq uint16, peerIP string, recvTime time.Time, isDest bool) bool {
@@ -734,17 +838,36 @@ func (e *Engine) recordReply(seq uint16, peerIP string, recvTime time.Time, isDe
 	}
 
 	if e.hybridTCP && (isDest || peerIP == e.destIP.String()) {
-		e.hybridDestTTL = probe.ttl
-		e.destSeenRound = true
-		e.destMissRounds = 0
-		if probe.ttl < e.maxDestTTL {
-			e.maxDestTTL = probe.ttl
-		}
 		if h.sent > h.received && h.sent > 0 {
 			h.sent--
 		}
+		h.reachedDest = true
+		e.noteDestReply(probe.ttl)
+		if probe.ttl == e.destTTL {
+			e.tcpPlaceProof = 2
+		}
 		e.mu.Unlock()
 		return false
+	}
+
+	// TCP cannot see its own hop, so its place can be a guess. A router that answers there shows
+	// that the destination is one hop farther. If the place was proven, a stray reply that took
+	// another path is not enough.
+	if e.hybridTCP && probe.ttl == e.destTTL && probe.ttl < MaxHops {
+		if e.tcpPlaceProof > 0 {
+			e.tcpPlaceProof--
+			h.sent--
+			e.mu.Unlock()
+			return false
+		}
+		dest := h
+		dest.hop++
+		dest.sent--
+		h = newHop(probe.ttl)
+		h.sent = 1
+		e.hops[probe.ttl], e.hops[dest.hop] = h, dest
+		e.destTTL, e.maxDestTTL = dest.hop, dest.hop
+		e.nearestDest = dest.hop
 	}
 
 	rttMs := float64(recvTime.Sub(probe.sentAt).Microseconds()) / 1000.0
@@ -1116,6 +1239,17 @@ func (e *Engine) Snapshot() TraceSnapshot {
 	}
 
 	limitTTL := e.maxDestTTL
+	if e.destTTL > 0 {
+		limitTTL = e.destTTL
+	} else if e.rounds < 2 {
+		// Hops past the destination were probed too. Wait for the first replies before listing them.
+		limitTTL = 1
+		for ttl, h := range e.hops {
+			if h.received > 0 && ttl > limitTTL {
+				limitTTL = ttl
+			}
+		}
+	}
 	highestActiveTTL := 1
 	anyDownstreamResponding := false
 	for ttl := 1; ttl <= limitTTL; ttl++ {
@@ -1212,6 +1346,11 @@ func (e *Engine) Snapshot() TraceSnapshot {
 			break
 		}
 	}
+	// With no router in between, a silent device is one missing reply and not a silent path.
+	silentNeighbour := e.onLink && !anyDownstreamResponding
+	if silentNeighbour {
+		hopsOut = hopsOut[:min(1, len(hopsOut))]
+	}
 	proto := "ICMPv4"
 	ipVer := 4
 	if e.isIPv6 {
@@ -1236,6 +1375,13 @@ func (e *Engine) Snapshot() TraceSnapshot {
 
 	labelPrivateHops(hopsOut)
 	health := EvaluateHealth(hopsOut)
+	if silentNeighbour && health.Severity != "idle" {
+		health = HealthReport{
+			Severity: "critical",
+			Status:   "Local Device Does Not Reply",
+			Detail:   fmt.Sprintf("%s is in your own network and gave no reply. It may be off, at another address, or blocking this protocol.", e.destIP),
+		}
+	}
 
 	return TraceSnapshot{
 		Running:    true,
@@ -1331,14 +1477,23 @@ func hasSignificantLoss(h *HopStat) bool {
 	return h.LossPercent > 2.0 && h.Sent-h.Received >= 2
 }
 
-// reachingTrouble returns the loss and latency of a hop that carry on to the last hop that
+// reachingTrouble returns the loss and latency of a hop that carry on to every later hop that
 // replied. A real fault affects everything after it; what stays at one router is only that
 // router answering probes slowly or not at all.
-func reachingTrouble(h, final *HopStat) (loss, avg float64) {
-	if hasSignificantLoss(h) && hasSignificantLoss(final) {
-		loss = math.Min(h.LossPercent, final.LossPercent)
+func reachingTrouble(h *HopStat, hops []HopStat) (loss, avg float64) {
+	loss, avg = h.LossPercent, h.AvgMs
+	for i := range hops {
+		later := &hops[i]
+		if later.Hop < h.Hop || later.Received == 0 {
+			continue
+		}
+		if !hasSignificantLoss(later) {
+			loss = 0
+		}
+		loss = math.Min(loss, later.LossPercent)
+		avg = math.Min(avg, later.AvgMs)
 	}
-	return loss, math.Min(h.AvgMs, final.AvgMs)
+	return loss, avg
 }
 
 // EvaluateHealth analyzes local gateway, ISP aggregation hops, and the destination hop.
@@ -1387,12 +1542,8 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 		}
 	}
 
-	samples := 0
-	for _, h := range hops {
-		if h.Sent > samples {
-			samples = h.Sent
-		}
-	}
+	// The verdict is about the destination, which has fewer samples than the rest after a route change.
+	samples := hops[len(hops)-1].Sent
 	if samples < MinHealthSamples {
 		return HealthReport{
 			Score:      0,
@@ -1405,7 +1556,7 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 
 	// Check local gateway (Hop 1) when it replies to ICMP or when all downstream hops time out.
 	if hop1 != nil && hop1.Sent > 0 && (hop1.Received > 0 || finalHop.Received == 0) {
-		hop1Loss, hop1Avg := reachingTrouble(hop1, finalHop)
+		hop1Loss, hop1Avg := reachingTrouble(hop1, hops)
 		if hop1Loss > 0 || hop1Avg > 25.0 {
 			score := computeScore(hop1Loss, hop1Avg, hop1.JitterMs)
 			severity := "warning"
@@ -1439,7 +1590,7 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 		if ispHop == nil || ispHop.Sent == 0 || ispHop.Received == 0 {
 			continue
 		}
-		ispLoss, ispAvg := reachingTrouble(ispHop, finalHop)
+		ispLoss, ispAvg := reachingTrouble(ispHop, hops)
 		if ispLoss > 0 || ispAvg > 75.0 {
 			score := computeScore(ispLoss, ispAvg, ispHop.JitterMs)
 			severity := "warning"
@@ -1463,13 +1614,13 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 		if mid.Hop < 4 || mid.ReachedDest || (finalHop != nil && mid.Hop >= finalHop.Hop) {
 			continue
 		}
-		if mid.Sent == 0 || mid.Received == 0 || !hasSignificantLoss(mid) {
+		if mid.Sent == 0 || mid.Received == 0 {
 			continue
 		}
-		if finalHop != nil && finalHop.Received > 0 && hasSignificantLoss(finalHop) {
-			score := computeScore(mid.LossPercent, mid.AvgMs, mid.JitterMs)
+		if midLoss, _ := reachingTrouble(mid, hops); midLoss > 0 {
+			score := computeScore(midLoss, mid.AvgMs, mid.JitterMs)
 			severity := "warning"
-			if mid.LossPercent > 5.0 || mid.AvgMs > 200.0 || score < 65 {
+			if midLoss > 5.0 || mid.AvgMs > 200.0 || score < 65 {
 				severity = "critical"
 			}
 			return HealthReport{
@@ -1515,8 +1666,9 @@ func EvaluateHealth(hops []HopStat) HealthReport {
 		detail = fmt.Sprintf("End-to-end latency to %s is %.1f ms (jitter %.1f ms, loss %.1f%%).", fallbackIP(finalHop.IP), finalHop.AvgMs, finalHop.JitterMs, finalHop.LossPercent)
 	}
 
-	// Packets arrive, but slowly or unevenly enough to be felt.
-	if score < 70 {
+	// Packets arrive, but slowly or unevenly enough to be felt. A stray lost packet lowers the score
+	// but says nothing about speed, so it is left out here.
+	if computeScore(0, refAvg, refJitter) < 70 {
 		return HealthReport{
 			Score:      score,
 			Severity:   "warning",

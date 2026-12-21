@@ -38,7 +38,7 @@ export default function App() {
   const [error, setError] = useState("");
   const onError = useCallback((msg) => setError(msg), []);
 
-  const version = useAppVersion() || "1.1.0";
+  const version = useAppVersion() || "1.1.1";
   const trace = useTrace({ onError });
   const speed = useSpeed({ active: screen === "speed", onError });
   const dns = useDns({ onError });

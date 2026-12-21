@@ -63,6 +63,8 @@ function useRequest(onError) {
     try {
       setReport(await call());
     } catch (err) {
+      // The last report belongs to another question; next to this error it would look like its answer.
+      setReport(null);
       onError(errorText(err));
     } finally {
       setLoading(false);

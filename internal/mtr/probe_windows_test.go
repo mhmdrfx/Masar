@@ -83,3 +83,44 @@ func TestWindowsUnprivilegedLoopbackProbe(t *testing.T) {
 	<-errCh
 	t.Fatalf("expected unprivileged Windows IcmpSendEcho2 to probe 127.0.0.1 cleanly: %+v", eng.Snapshot())
 }
+
+// "Destination host unreachable" from this computer used to be listed as a router on the path.
+func TestUnreachableFromThisDeviceIsNotAHop(t *testing.T) {
+	eng, err := NewEngine("203.0.113.9", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	eng.hops[3].sent = 1
+	eng.inFlight[1] = probeRecord{ttl: 3, sentAt: now}
+	eng.recordWindowsICMPReply(1, "127.0.0.1", ipDestHostUnreach, now, now)
+	if h := eng.hops[3]; h.received != 0 || len(h.samples) != 1 || h.samples[0] != LostSample {
+		t.Errorf("received=%d samples=%v, want one lost probe", h.received, h.samples)
+	}
+}
+
+// After a pause, such as a sleeping computer, every missed round used to be sent at once.
+func TestMissedRoundsAreNotSentAfterAPause(t *testing.T) {
+	eng, err := NewEngine("203.0.113.9", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng.maxDestTTL = 1
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	rounds := 0
+	var resumed time.Time
+	eng.sweepWindowsAndLoop(ctx, func(int, uint16, []byte) {
+		rounds++
+		switch {
+		case rounds == 2:
+			time.Sleep(3500 * time.Millisecond)
+			resumed = time.Now()
+		case rounds == 4:
+			if gap := time.Since(resumed); gap < PollInterval*9/10 {
+				t.Errorf("two rounds were sent within %v after the pause", gap)
+			}
+			cancel()
+		}
+	}, func() {})
+}

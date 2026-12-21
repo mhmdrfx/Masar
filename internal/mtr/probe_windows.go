@@ -207,8 +207,10 @@ func (e *Engine) sweepWindowsAndLoop(ctx context.Context, probeFn func(ttl int, 
 	e.sendSweepWindows(ctx, probeFn)
 	e.emitSnapshotImmediate()
 
-	pollTicker := time.NewTicker(PollInterval)
-	defer pollTicker.Stop()
+	next := time.Now().Add(PollInterval)
+	pollTimer := time.NewTimer(PollInterval)
+	defer pollTimer.Stop()
+	shifted := false
 
 	reapTicker := time.NewTicker(200 * time.Millisecond)
 	defer reapTicker.Stop()
@@ -223,8 +225,21 @@ func (e *Engine) sweepWindowsAndLoop(ctx context.Context, probeFn func(ttl int, 
 			} else {
 				e.flushPendingSnapshot()
 			}
-		case <-pollTicker.C:
+		case <-pollTimer.C:
 			e.reapTimeouts()
+			// After a pause, such as a sleeping computer, go on from now and skip the missed rounds.
+			if now := time.Now(); now.Sub(next) > PollInterval {
+				next = now
+			}
+			if !shifted && e.shiftRound() {
+				shifted = true
+				next = next.Add(RoundShift)
+				pollTimer.Reset(time.Until(next))
+				continue
+			}
+			shifted = false
+			next = next.Add(PollInterval)
+			pollTimer.Reset(time.Until(next))
 			e.sendSweepWindows(ctx, probeFn)
 			e.emitSnapshotImmediate()
 		}
@@ -283,6 +298,11 @@ func (e *Engine) recordWindowsICMPReply(seq uint16, peerIP string, status uint32
 	e.mu.Unlock()
 
 	isDest := status == ipSuccess || peerIP == e.destIP.String()
+	if !isDest && status != ipTTLExpiredTransit && isOwnAddress(peerIP) {
+		// Windows itself says that it found no way to the target. No router replied.
+		e.recordLost(seq)
+		return
+	}
 	if e.recordReply(seq, peerIP, recvTime, isDest) {
 		e.emitSnapshot()
 	}
