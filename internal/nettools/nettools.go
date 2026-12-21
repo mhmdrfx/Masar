@@ -388,8 +388,8 @@ func (ct *connTracker) setWriteBufferAll(sz int) {
 	copy(conns, ct.conns)
 	ct.mu.Unlock()
 	for _, c := range conns {
-		if tc, ok := c.(*net.TCPConn); ok {
-			_ = tc.SetWriteBuffer(sz)
+		if wb, ok := c.(interface{ SetWriteBuffer(bytes int) error }); ok {
+			_ = wb.SetWriteBuffer(sz)
 		}
 	}
 }
@@ -1067,6 +1067,10 @@ func RunLiveSpeedBenchmark(ctx context.Context, onUpdate func(SpeedSnapshot)) {
 
 // RunLiveSpeedBenchmarkWithMode runs a calibrated benchmark in "multi" or "single" TCP mode.
 func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate func(SpeedSnapshot)) {
+	runSpeedBenchmark(ctx, rawMode, liveSpeedNet, onUpdate)
+}
+
+func runSpeedBenchmark(ctx context.Context, rawMode string, sn speedNet, onUpdate func(SpeedSnapshot)) {
 	mode := strings.ToLower(strings.TrimSpace(rawMode))
 	if mode != "single" {
 		mode = "multi"
@@ -1236,9 +1240,8 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 				ep := edges[idx].endpoint
 				mu.Unlock()
 
-				dialer := &net.Dialer{Timeout: 950 * time.Millisecond}
 				t0 := time.Now()
-				conn, err := dialer.DialContext(ctx, "tcp", ep)
+				conn, err := sn.dial(ctx, 950*time.Millisecond, "tcp", ep)
 				if err == nil {
 					_ = conn.Close()
 					rtt := float64(time.Since(t0).Microseconds()) / 1000.0
@@ -1276,7 +1279,7 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 
 		pTracker := &connTracker{}
 		defer pTracker.closeAll()
-		pTr, pClient := newPinnedSpeedHTTP1Client(speedClientConfig{
+		pTr, pClient := sn.newClient(speedClientConfig{
 			readBuf:    8 * 1024,
 			writeBuf:   8 * 1024,
 			tracker:    pTracker,
@@ -1322,7 +1325,7 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 	}()
 	go func() {
 		defer preflightWg.Done()
-		chosen = selectOptimalSpeedEndpoint(ctx)
+		chosen = sn.selectEndpoint(ctx)
 	}()
 	preflightWg.Wait()
 
@@ -1349,9 +1352,8 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 				dialNet = "tcp"
 			}
 			pCtx, cancel := context.WithTimeout(probeCtx, 900*time.Millisecond)
-			dialer := &net.Dialer{Timeout: 850 * time.Millisecond}
 			t0 := time.Now()
-			conn, err := dialer.DialContext(pCtx, dialNet, chosen.remoteAddr)
+			conn, err := sn.dial(pCtx, 850*time.Millisecond, dialNet, chosen.remoteAddr)
 			cancel()
 			if err == nil {
 				_ = conn.Close()
@@ -1366,9 +1368,8 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 		targets := [2]string{"1.1.1.1:443", "8.8.8.8:443"}
 		for _, ep := range targets {
 			pCtx, cancel := context.WithTimeout(probeCtx, 900*time.Millisecond)
-			dialer := &net.Dialer{Timeout: 850 * time.Millisecond}
 			t0 := time.Now()
-			conn, err := dialer.DialContext(pCtx, "tcp", ep)
+			conn, err := sn.dial(pCtx, 850*time.Millisecond, "tcp", ep)
 			cancel()
 			if err == nil {
 				_ = conn.Close()
@@ -1517,7 +1518,7 @@ func RunLiveSpeedBenchmarkWithMode(ctx context.Context, rawMode string, onUpdate
 		downWg.Add(1)
 		go func(id int, wDone *sync.WaitGroup) {
 			defer downWg.Done()
-			tr, cl := newPinnedSpeedHTTP1Client(speedClientConfig{
+			tr, cl := sn.newClient(speedClientConfig{
 				readBuf:    256 * 1024,
 				writeBuf:   32 * 1024,
 				tracker:    downTracker,
@@ -1770,7 +1771,7 @@ downLoop:
 		upWg.Add(1)
 		go func(id int, wDone *sync.WaitGroup) {
 			defer upWg.Done()
-			tr, cl := newPinnedSpeedHTTP1Client(speedClientConfig{
+			tr, cl := sn.newClient(speedClientConfig{
 				readBuf:      32 * 1024,
 				writeBuf:     32 * 1024,
 				tracker:      upTracker,

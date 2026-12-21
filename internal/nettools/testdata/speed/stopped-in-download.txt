@@ -1,0 +1,175 @@
+ping 2% running=true streams=4 down=0/0 up=0/0 ping=0 loss=0 loaded=0/0 grade= mb=0 limited=false history=0/0/0
+ping 3% running=true streams=4 down=0/0 up=0/0 ping=23.7 loss=0 loaded=0/0 grade= mb=0 limited=false history=1/0/0
+ping 4% running=true streams=4 down=0/0 up=0/0 ping=24.4 loss=0 loaded=0/0 grade= mb=0 limited=false history=2/0/0
+ping 5% running=true streams=4 down=0/0 up=0/0 ping=25.9 loss=0 loaded=0/0 grade= mb=0 limited=false history=3/0/0
+ping 6% running=true streams=4 down=0/0 up=0/0 ping=26.3 loss=0 loaded=0/0 grade= mb=0 limited=false history=4/0/0
+ping 6% running=true streams=4 down=0/0 up=0/0 ping=25.3 loss=0 loaded=0/0 grade= mb=0 limited=false history=5/0/0
+ping 7% running=true streams=4 down=0/0 up=0/0 ping=24.4 loss=0 loaded=0/0 grade= mb=0 limited=false history=6/0/0
+ping 8% running=true streams=4 down=0/0 up=0/0 ping=24.3 loss=0 loaded=0/0 grade= mb=0 limited=false history=7/0/0
+ping 9% running=true streams=4 down=0/0 up=0/0 ping=24.4 loss=0 loaded=0/0 grade= mb=0 limited=false history=8/0/0
+ping 9% running=true streams=4 down=0/0 up=0/0 ping=25 loss=0 loaded=0/0 grade= mb=0 limited=false history=9/0/0
+ping 10% running=true streams=4 down=0/0 up=0/0 ping=25.4 loss=0 loaded=0/0 grade= mb=0 limited=false history=10/0/0
+ping 11% running=true streams=4 down=0/0 up=0/0 ping=24.9 loss=0 loaded=0/0 grade= mb=0 limited=false history=11/0/0
+ping 12% running=true streams=4 down=0/0 up=0/0 ping=24.6 loss=0 loaded=0/0 grade= mb=0 limited=false history=12/0/0
+ping 12% running=true streams=4 down=0/0 up=0/0 ping=24.6 loss=0 loaded=0/0 grade= mb=0 limited=false history=12/0/0
+download 12% running=true streams=4 down=0/0 up=0/0 ping=24.6 loss=0 loaded=0/0 grade= mb=0 limited=false history=12/0/0
+download 12% running=true streams=4 down=3/0 up=0/0 ping=24.6 loss=0 loaded=0/0 grade= mb=0.5 limited=false history=12/0/0
+download 12% running=true streams=4 down=9.3/0 up=0/0 ping=24.6 loss=0 loaded=0/0 grade= mb=1.3 limited=false history=12/1/0
+download 13% running=true streams=4 down=17.7/0 up=0/0 ping=24.6 loss=0 loaded=0/0 grade= mb=2 limited=false history=12/1/0
+download 13% running=true streams=4 down=25.4/0 up=0/0 ping=24.6 loss=0 loaded=21.1/0 grade=A+ mb=2.5 limited=false history=12/2/0
+download 14% running=true streams=4 down=30.8/0 up=0/0 ping=24.6 loss=0 loaded=21.1/0 grade=A+ mb=3.3 limited=false history=12/2/0
+download 14% running=true streams=6 down=34.4/0 up=0/0 ping=24.6 loss=0 loaded=21.1/0 grade=A+ mb=4 limited=false history=12/3/0
+download 15% running=true streams=6 down=36.8/0 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=4.8 limited=false history=12/3/0
+download 15% running=true streams=6 down=39.7/0 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=5.9 limited=false history=12/4/0
+download 16% running=true streams=6 down=42.4/0 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=7 limited=false history=12/4/0
+download 16% running=true streams=6 down=44/0 up=0/0 ping=24.6 loss=0 loaded=28.9/0 grade=A+ mb=7.8 limited=false history=12/5/0
+download 17% running=true streams=6 down=45.7/0 up=0/0 ping=24.6 loss=0 loaded=28.9/0 grade=A+ mb=8.9 limited=false history=12/5/0
+download 17% running=true streams=6 down=47.4/0 up=0/0 ping=24.6 loss=0 loaded=28.9/0 grade=A+ mb=10 limited=false history=12/6/0
+download 18% running=true streams=6 down=48.2/0 up=0/0 ping=24.6 loss=0 loaded=28.9/0 grade=A+ mb=10.8 limited=false history=12/6/0
+download 18% running=true streams=6 down=49.9/0 up=0/0 ping=24.6 loss=0 loaded=27.6/0 grade=A+ mb=11.9 limited=false history=12/7/0
+download 19% running=true streams=6 down=51.6/0 up=0/0 ping=24.6 loss=0 loaded=27.6/0 grade=A+ mb=13 limited=false history=12/7/0
+download 19% running=true streams=6 down=52.6/0 up=0/0 ping=24.6 loss=0 loaded=27.6/0 grade=A+ mb=13.8 limited=false history=12/8/0
+download 20% running=true streams=6 down=54.3/0 up=0/0 ping=24.6 loss=0 loaded=26.3/0 grade=A+ mb=14.9 limited=false history=12/8/0
+download 20% running=true streams=6 down=56.1/0 up=0/0 ping=24.6 loss=0 loaded=26.3/0 grade=A+ mb=16 limited=false history=12/9/0
+download 21% running=true streams=6 down=57.1/0 up=0/0 ping=24.6 loss=0 loaded=26.3/0 grade=A+ mb=16.8 limited=false history=12/9/0
+download 21% running=true streams=6 down=58.5/0 up=0/0 ping=24.6 loss=0 loaded=25.7/0 grade=A+ mb=17.9 limited=false history=12/10/0
+download 21% running=true streams=6 down=59.3/0 up=0/0 ping=24.6 loss=0 loaded=25.7/0 grade=A+ mb=19 limited=false history=12/10/0
+download 22% running=true streams=6 down=59.1/59.1 up=0/0 ping=24.6 loss=0 loaded=25.7/0 grade=A+ mb=19.8 limited=false history=12/11/0
+download 22% running=true streams=6 down=59.5/59.5 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=20.9 limited=false history=12/11/0
+download 23% running=true streams=6 down=59.8/59.8 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=22 limited=false history=12/12/0
+download 23% running=true streams=6 down=59.5/59.8 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=22.8 limited=false history=12/12/0
+download 24% running=true streams=6 down=59.8/61.8 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=23.9 limited=false history=12/13/0
+download 24% running=true streams=6 down=60/61.8 up=0/0 ping=24.6 loss=0 loaded=25/0 grade=A+ mb=25 limited=false history=12/13/0
+
+last snapshot: {
+ "seq": 0,
+ "running": true,
+ "completed": false,
+ "progress": 24,
+ "phase": "download",
+ "connectionMode": "multi",
+ "activeStreams": 6,
+ "downloadMbps": 60,
+ "peakDownloadMbps": 61.8,
+ "finalDownloadMbps": 0,
+ "uploadMbps": 0,
+ "peakUploadMbps": 0,
+ "finalUploadMbps": 0,
+ "downloadLowMbps": 0,
+ "downloadHighMbps": 0,
+ "uploadLowMbps": 0,
+ "uploadHighMbps": 0,
+ "serverLimited": false,
+ "pingMs": 24.6,
+ "bestPingMs": 21.1,
+ "maxPingMs": 28.9,
+ "latencyP50Ms": 24.4,
+ "latencyP95Ms": 28.9,
+ "latencyP99Ms": 28.9,
+ "loadedPingMs": 25,
+ "downloadLatencyMs": 25,
+ "downloadLatencyP95": 28.9,
+ "uploadLatencyMs": 0,
+ "bufferbloatGrade": "A+",
+ "jitterMs": 2.7,
+ "packetLoss": 0,
+ "totalMB": 25,
+ "clientIp": "198.51.100.7",
+ "clientIsp": "Test ISP",
+ "clientLocation": "",
+ "serverName": "Test server",
+ "serverLocation": "",
+ "downloadHistory": [
+  9.3,
+  25.4,
+  34.4,
+  39.7,
+  44,
+  47.4,
+  49.9,
+  52.6,
+  56.1,
+  58.5,
+  59.1,
+  59.8,
+  59.8
+ ],
+ "uploadHistory": [],
+ "pingHistory": [
+  23.7,
+  25,
+  28.9,
+  27.6,
+  21.1,
+  21.1,
+  23.7,
+  25,
+  28.9,
+  27.6,
+  21.1,
+  22.4
+ ],
+ "edgePings": [
+  {
+   "provider": "Cloudflare Anycast Edge",
+   "endpoint": "1.1.1.1:443",
+   "latencyMs": 21.1,
+   "avgMs": 21.1,
+   "bestMs": 21.1,
+   "history": [
+    21.1
+   ],
+   "status": "online"
+  },
+  {
+   "provider": "Google Public Edge",
+   "endpoint": "8.8.8.8:443",
+   "latencyMs": 21.1,
+   "avgMs": 21.1,
+   "bestMs": 21.1,
+   "history": [
+    21.1
+   ],
+   "status": "online"
+  },
+  {
+   "provider": "Quad9 Security Edge",
+   "endpoint": "9.9.9.9:443",
+   "latencyMs": 21.1,
+   "avgMs": 21.1,
+   "bestMs": 21.1,
+   "history": [
+    21.1
+   ],
+   "status": "online"
+  },
+  {
+   "provider": "OpenDNS / Cisco Edge",
+   "endpoint": "208.67.222.222:443",
+   "latencyMs": 21.1,
+   "avgMs": 21.1,
+   "bestMs": 21.1,
+   "history": [
+    21.1
+   ],
+   "status": "online"
+  }
+ ],
+ "updatedAt": ""
+}
+
+network:
+7 x GET /__down 0 bytes
+1 x GET /__down 16000000 bytes
+1 x GET /__down 18000000 bytes
+1 x GET /__down 20000000 bytes
+1 x GET /__down 22000000 bytes
+1 x GET /__down 40000000 bytes
+1 x GET /__down 45000000 bytes
+6 x client network=tcp4 addr=192.0.2.1:443 read=262144 write=32768 send buffer=0
+1 x client network=tcp4 addr=192.0.2.1:443 read=8192 write=8192 send buffer=0
+1 x dial tcp 1.1.1.1:443 timeout=950ms
+1 x dial tcp 208.67.222.222:443 timeout=950ms
+1 x dial tcp 8.8.8.8:443 timeout=950ms
+1 x dial tcp 9.9.9.9:443 timeout=950ms
+20 x dial tcp4 192.0.2.1:443 timeout=850ms
