@@ -3,7 +3,7 @@
   <assemblyIdentity
     type="win32"
     name="com.masar.mtr"
-    version="1.1.0.0"
+    version="1.1.1.0"
     processorArchitecture="*"
   />
   <description>Masar Visual MTR and Network Diagnostic Tool</description>
