@@ -108,7 +108,6 @@ SectionEnd
 Section "Uninstall"
     !insertmacro wails.setShellContext
 
-    RMDir /r "$AppData\${PRODUCT_EXECUTABLE}"
     Delete "$DESKTOP\Masar.lnk"
     Delete "$SMPROGRAMS\Masar\Masar.lnk"
     Delete "$SMPROGRAMS\Masar\Uninstall Masar.lnk"
