@@ -496,15 +496,6 @@ func newPinnedSpeedHTTP1Client(cfg speedClientConfig) (*http.Transport, *http.Cl
 	return tr, client
 }
 
-// newSpeedHTTP1Client creates an HTTP/1.1 keep-alive transport so each stream owns an independent TCP socket.
-func newSpeedHTTP1Client(readBuf, writeBuf int, tracker *connTracker) (*http.Transport, *http.Client) {
-	return newPinnedSpeedHTTP1Client(speedClientConfig{
-		readBuf:  readBuf,
-		writeBuf: writeBuf,
-		tracker:  tracker,
-	})
-}
-
 // setSpeedBrowserHeaders attaches standard browser headers required by speed.cloudflare.com WAF/CORS policy.
 func setSpeedBrowserHeaders(req *http.Request) {
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -1058,11 +1049,6 @@ func (st *speedWindowTracker) update(now time.Time, totalPhaseBytes int64) (live
 	}
 
 	return st.emaMbps, st.peakMbps, st.emaMbps, st.emaMbps > 0 || len(st.slices) > 0
-}
-
-// RunLiveSpeedBenchmark executes a staged benchmark using default multi-connection mode.
-func RunLiveSpeedBenchmark(ctx context.Context, onUpdate func(SpeedSnapshot)) {
-	RunLiveSpeedBenchmarkWithMode(ctx, "multi", onUpdate)
 }
 
 // RunLiveSpeedBenchmarkWithMode runs a calibrated benchmark in "multi" or "single" TCP mode.
@@ -2147,28 +2133,6 @@ func computeTrimmedScore(slices []float64) float64 {
 		return 0
 	}
 	return round1(sum / float64(count))
-}
-
-// computeBenchmarkScore is retained for compatibility with trimmed sample scoring callers.
-func computeBenchmarkScore(samples []float64, discardRampCount int) float64 {
-	if len(samples) == 0 {
-		return 0
-	}
-	steady := samples
-	if discardRampCount > 0 && len(samples) > discardRampCount+4 {
-		steady = samples[discardRampCount:]
-	}
-
-	valid := make([]float64, 0, len(steady))
-	for _, s := range steady {
-		if s > 0 {
-			valid = append(valid, s)
-		}
-	}
-	if len(valid) == 0 {
-		return 0
-	}
-	return computeTrimmedScore(valid)
 }
 
 func round1(val float64) float64 {
